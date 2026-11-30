@@ -113,6 +113,7 @@ QPushButton* button(const QString& text, bool primary = false)
 PackHome::PackHome(QWidget* parent) : QWidget(parent)
 {
     setObjectName("packHome");
+    setAttribute(Qt::WA_StyledBackground);
     setStyleSheet(R"(
         QWidget#packHome, QWidget#content, QScrollArea { background: #0b2233; color: #eff8ff; }
         QPushButton { color: #e6f5fd; background: #193d54; border: 1px solid #375b70; border-radius: 7px; padding: 7px 12px; }
@@ -126,6 +127,7 @@ PackHome::PackHome(QWidget* parent) : QWidget(parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     auto* nav = new QHBoxLayout;
+    nav->setSpacing(8);
     nav->setContentsMargins(22, 12, 22, 12);
     auto* logo = new QLabel;
     logo->setPixmap(QIcon(":/io.github.TheBlueGoose.BlueGooseLauncher.svg").pixmap(36, 36));

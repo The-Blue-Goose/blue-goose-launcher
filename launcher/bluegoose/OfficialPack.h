@@ -22,6 +22,7 @@ struct Release {
     QUrl manifest;
     QString version;
     QJsonObject components;
+    QString readManifest(const QByteArray& bytes);
 };
 
 using ReleaseCallback = std::function<void(Release, QString)>;

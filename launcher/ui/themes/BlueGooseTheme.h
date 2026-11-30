@@ -25,6 +25,7 @@ public:
         p.setColor(QPalette::PlaceholderText, QColor(m_light ? "#546b7a" : "#abc0ce"));
         return fadeInactive(p, .4, fadeColor());
     }
+    QString appStyleSheet() override { return {}; }
     bool hasStyleSheet() override { return false; }
 private:
     bool m_light;

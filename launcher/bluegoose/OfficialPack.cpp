@@ -7,6 +7,7 @@
 #include "launch/steps/LaunchCommand.h"
 #include "minecraft/PackProfile.h"
 
+#include <algorithm>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -53,7 +54,9 @@ void fetch(QUrl url, QObject* context, std::function<void(QByteArray, QString)> 
     });
 }
 
-QString parseManifest(const QByteArray& bytes, Release& release)
+} // namespace
+
+QString Release::readManifest(const QByteArray& bytes)
 {
     toml::table pack;
 #if TOML_EXCEPTIONS
@@ -71,28 +74,29 @@ QString parseManifest(const QByteArray& bytes, Release& release)
     auto versions = pack["versions"].as_table();
     if (!versions || !pack["versions"]["minecraft"].is_string())
         return QObject::tr("The pack must specify a Minecraft version.");
-    QJsonArray components;
+    QJsonArray entries;
     for (const auto& [key, value] : *versions) {
         const QString name = QString::fromStdString(std::string(key.str()));
-        const auto version = value.value<std::string>();
-        if (!version || version->empty() || (name != "minecraft" && !loaders.contains(name)))
+        const auto componentVersion = value.value<std::string>();
+        if (!componentVersion || componentVersion->empty() || (name != "minecraft" && !loaders.contains(name)))
             return QObject::tr("Unsupported pack version field: %1").arg(name);
         QJsonObject component{ { "uid", name == "minecraft" ? "net.minecraft" : loaders.value(name) },
-                               { "version", QString::fromStdString(*version) } };
+                               { "version", QString::fromStdString(*componentVersion) } };
         if (name == "minecraft") {
             component.insert("important", true);
-            components.prepend(component);
+            entries.prepend(component);
         } else {
-            components.append(component);
+            entries.append(component);
         }
     }
-    if (components.size() > 2)
+    if (entries.size() > 2)
         return QObject::tr("A pack can use one mod loader.");
-    release.components = { { "formatVersion", 1 }, { "components", components } };
-    release.version = QString::fromStdString(pack["version"].value_or(std::string("")));
+    components = { { "formatVersion", 1 }, { "components", entries } };
+    version = QString::fromStdString(pack["version"].value_or(std::string("")));
     return {};
 }
 
+namespace {
 bool writeFile(const QString& path, const QByteArray& data)
 {
     QSaveFile file(path);
@@ -156,7 +160,7 @@ void fetchRelease(const QString& id, QObject* context, ReleaseCallback done)
         fetch(manifest, context, [manifest, done](QByteArray bytes, QString failure) {
             Release release;
             release.manifest = manifest;
-            if (failure.isEmpty()) failure = parseManifest(bytes, release);
+            if (failure.isEmpty()) failure = release.readManifest(bytes);
             done(release, failure);
         }, false);
     }, true);

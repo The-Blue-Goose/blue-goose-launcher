@@ -18,6 +18,7 @@ set(TEST_SOURCES
     Task_test.cpp
     INIFile_test.cpp
     JavaVersion_test.cpp
+    BlueGooseRelease_test.cpp
     Packwiz_test.cpp
     Index_test.cpp
     Version_test.cpp

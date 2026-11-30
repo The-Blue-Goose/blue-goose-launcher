@@ -72,7 +72,8 @@ runs:
           ENTITLEMENTS_FILE='../program_info/AdhocSignedApp.entitlements'
         fi
 
-        sudo codesign --sign "$APPLE_CODESIGN_ID" --deep --force --entitlements "$ENTITLEMENTS_FILE" --options runtime "bluegoose.app/Contents/MacOS/bluegoose"
+        sudo codesign --sign "$APPLE_CODESIGN_ID" --deep --force --entitlements "$ENTITLEMENTS_FILE" --options runtime "bluegoose.app"
+        codesign --verify --deep --strict "bluegoose.app"
         mv "bluegoose.app" "Blue Goose Launcher.app"
 
     - name: Notarize
