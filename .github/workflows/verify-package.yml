@@ -45,6 +45,14 @@ jobs:
           if (!$setup.WaitForExit(120000)) { $setup.Kill(); throw 'Installer timed out' }
           if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
           if (!(Test-Path "$installDir\jars\packwiz-installer.jar")) { throw 'Missing pack installer' }
-          $launcher = Start-Process "$installDir\bluegoose.exe" -ArgumentList '--version' -PassThru
-          if (!$launcher.WaitForExit(30000)) { $launcher.Kill(); throw 'Launcher version check timed out' }
-          if ($launcher.ExitCode -ne 0) { throw "Launcher exited with $($launcher.ExitCode)" }
+          $launcher = Start-Process "$installDir\bluegoose.exe" -PassThru
+          $windowFound = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            $launcher.Refresh()
+            if ($launcher.HasExited) { throw "Launcher exited with $($launcher.ExitCode)" }
+            if ($launcher.MainWindowHandle -ne 0) { $windowFound = $true; break }
+          }
+          if (!$windowFound) { $launcher.Kill(); throw 'Launcher window did not open' }
+          Write-Output "Opened launcher window: $($launcher.MainWindowTitle)"
+          $launcher.Kill()
