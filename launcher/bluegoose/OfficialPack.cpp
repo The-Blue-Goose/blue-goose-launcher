@@ -8,6 +8,7 @@
 #include "minecraft/PackProfile.h"
 
 #include <algorithm>
+#include <QDateTime>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -38,7 +39,10 @@ const QMap<QString, QString> loaders{
 
 void fetch(QUrl url, QObject* context, std::function<void(QByteArray, QString)> done, bool channel)
 {
+    // A live pointer changes when the server deploys. Immutable manifests and files can use the CDN cache.
+    if (channel) url.setQuery("check=" + QString::number(QDateTime::currentMSecsSinceEpoch()));
     QNetworkRequest request(url);
+    if (channel) request.setRawHeader("Cache-Control", "no-cache");
     request.setTransferTimeout(20000);
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     auto* reply = APPLICATION->network()->get(request);
