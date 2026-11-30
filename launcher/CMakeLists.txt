@@ -807,6 +807,9 @@ SET(LAUNCHER_SOURCES
 
     # GUI - windows
     ui/MainWindow.h
+    bluegoose/OfficialPack.cpp
+    bluegoose/PackHome.cpp
+    bluegoose/PackHome.h
     ui/MainWindow.cpp
     ui/InstanceWindow.h
     ui/InstanceWindow.cpp
@@ -1191,6 +1194,7 @@ if(WIN32)
 endif()
 
 qt_add_resources(LAUNCHER_RESOURCES
+    bluegoose/packart.qrc
     resources/backgrounds/backgrounds.qrc
     resources/multimc/multimc.qrc
     resources/pe_dark/pe_dark.qrc

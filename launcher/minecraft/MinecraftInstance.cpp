@@ -36,6 +36,7 @@
  */
 
 #include "MinecraftInstance.h"
+#include "bluegoose/OfficialPack.h"
 #include "Application.h"
 #include "BuildConfig.h"
 #include "Json.h"
@@ -1196,6 +1197,12 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
         process->appendStep(step);
     }
 
+    std::shared_ptr<BlueGoose::Release> serverRelease;
+    if (getManagedPackType() == "bluegoose") {
+        serverRelease = std::make_shared<BlueGoose::Release>();
+        BlueGoose::appendReleaseCheck(pptr, serverRelease);
+    }
+
     // load meta
     {
         auto mode = session->launchMode != LaunchMode::Offline ? Net::Mode::Online : Net::Mode::Offline;
@@ -1209,6 +1216,8 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
         // verify that minimum Java requirements are met
         process->appendStep(makeShared<VerifyJavaInstall>(pptr));
     }
+
+    if (serverRelease) BlueGoose::appendPackSync(pptr, serverRelease);
 
     // run pre-launch command if that's needed
     if (!getPreLaunchCommand().isEmpty()) {

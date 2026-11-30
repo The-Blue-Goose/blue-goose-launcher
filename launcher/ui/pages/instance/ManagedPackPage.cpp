@@ -143,7 +143,7 @@ void ManagedPackPage::retranslate()
 
 bool ManagedPackPage::shouldDisplay() const
 {
-    return m_inst->isManagedPack();
+    return m_inst->isManagedPack() && m_inst->getManagedPackType() != "bluegoose";
 }
 
 bool ManagedPackPage::runUpdateTask(InstanceTask* task)

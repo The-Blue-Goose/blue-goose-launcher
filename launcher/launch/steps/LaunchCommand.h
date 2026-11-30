@@ -36,12 +36,14 @@
 #pragma once
 
 #include <LoggedProcess.h>
+#include <functional>
 #include <launch/LaunchStep.h>
 
 class LaunchCommand : public LaunchStep {
     Q_OBJECT
    public:
     LaunchCommand(LaunchTask* parent, QString command, QString phaseName = {});
+    LaunchCommand(LaunchTask* parent, std::function<QStringList()> args, QString phaseName);
     ~LaunchCommand() override = default;
 
     void executeTask() override;
@@ -53,6 +55,7 @@ class LaunchCommand : public LaunchStep {
 
    private:
     LoggedProcess m_process;
+    std::function<QStringList()> m_args;
     QString m_command;
     QString m_phaseName;
 };

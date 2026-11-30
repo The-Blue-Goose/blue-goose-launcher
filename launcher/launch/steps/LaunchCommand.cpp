@@ -47,9 +47,15 @@ LaunchCommand::LaunchCommand(LaunchTask* parent, QString command, QString phaseN
     connect(&m_process, &LoggedProcess::stateChanged, this, &LaunchCommand::onState);
 }
 
+LaunchCommand::LaunchCommand(LaunchTask* parent, std::function<QStringList()> args, QString phaseName)
+    : LaunchCommand(parent, QString(), std::move(phaseName))
+{
+    m_args = std::move(args);
+}
+
 void LaunchCommand::executeTask()
 {
-    auto args = m_parent->substituteVariables(m_command);
+    auto args = m_args ? m_args() : m_parent->substituteVariables(m_command);
     emit logLine(tr("Running %1 command: %2").arg(m_phaseName, args.join(' ')), MessageLevel::Launcher);
     if (args.isEmpty()) {
         auto error = tr("%1 command is empty, skipping.").arg(m_phaseName);

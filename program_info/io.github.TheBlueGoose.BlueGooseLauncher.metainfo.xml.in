@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@Launcher_AppID@</id><name>@Launcher_DisplayName@</name>
+  <summary>Minecraft launcher for the Blue Goose modpacks and personal instances</summary>
+  <metadata_license>CC0-1.0</metadata_license><project_license>GPL-3.0-only</project_license>
+  <description><p>A native Minecraft modpack library built on Prism Launcher.</p></description>
+  <launchable type="desktop-id">@Launcher_AppID@.desktop</launchable>
+  <url type="homepage">@Launcher_Git@</url>
+  <categories><category>Game</category></categories>
+</component>

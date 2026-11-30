@@ -75,6 +75,7 @@ class MainWindow : public QMainWindow {
     void changeEvent(QEvent* event) override;
 
     void checkInstancePathForProblems();
+    void showPackHome();
 
     void updatesAllowedChanged(bool allowed);
 
@@ -240,6 +241,9 @@ class MainWindow : public QMainWindow {
 
    private:
     Ui::MainWindow* ui;
+    class QStackedWidget* m_pages = nullptr;
+    class PackHome* m_home = nullptr;
+    QByteArray m_libraryState;
     // these are managed by Qt's memory management model!
     InstanceView* view = nullptr;
     InstanceProxyModel* proxymodel = nullptr;

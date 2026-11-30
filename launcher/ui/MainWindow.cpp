@@ -43,6 +43,8 @@
 #include "FileSystem.h"
 
 #include "MainWindow.h"
+#include "bluegoose/PackHome.h"
+#include <QStackedWidget>
 #include "ui_MainWindow.h"
 
 #include <QDir>
@@ -149,6 +151,7 @@ QString profileInUseFilter(const QString& profile, bool used)
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    resize(1000, 780);
 
     setWindowIcon(APPLICATION->logo());
     setWindowTitle(APPLICATION->applicationDisplayName());
@@ -424,6 +427,26 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
 
+    auto* library = takeCentralWidget();
+    m_pages = new QStackedWidget(this);
+    m_pages->addWidget(library);
+    m_home = new PackHome;
+    m_pages->addWidget(m_home);
+    setCentralWidget(m_pages);
+    auto* homeAction = new QAction(tr("Blue Goose home"), this);
+    ui->mainToolBar->insertAction(ui->actionAddInstance, homeAction);
+    ui->viewMenu->addAction(homeAction);
+    connect(homeAction, &QAction::triggered, this, &MainWindow::showPackHome);
+    connect(m_home, &PackHome::classicRequested, this, [this] {
+        m_pages->setCurrentIndex(0);
+        restoreState(m_libraryState);
+        updateMainToolBar();
+        setStatusBarVisibility(APPLICATION->settings()->get("StatusBarVisible").toBool());
+        view->setFocus();
+    });
+    connect(m_home, &PackHome::accountsRequested, this, &MainWindow::on_actionManageAccounts_triggered);
+    connect(m_home, &PackHome::settingsRequested, this, &MainWindow::on_actionSettings_triggered);
+
     // removing this looks stupid
     view->setFocus();
 
@@ -591,8 +614,23 @@ void MainWindow::showInstanceContextMenu(const QPoint& pos)
     menu->popup(view->mapToGlobal(pos));
 }
 
+void MainWindow::showPackHome()
+{
+    if (m_pages->currentWidget() != m_home) {
+        m_libraryState = saveState();
+        m_pages->setCurrentWidget(m_home);
+    }
+    m_home->showLibrary();
+    ui->mainToolBar->hide();
+    ui->instanceToolBar->hide();
+    ui->newsToolBar->hide();
+    statusBar()->hide();
+    if (!ui->menuBar->isNativeMenuBar()) ui->menuBar->hide();
+}
+
 void MainWindow::updateMainToolBar()
 {
+    if (m_pages && m_pages->currentWidget() == m_home) return;
     ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
     ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
 }
@@ -1421,7 +1459,7 @@ void MainWindow::globalSettingsClosed()
     updateCatState();
     // This needs to be done to prevent UI elements disappearing in the event the config is changed
     // but Prism Launcher exits abnormally, causing the window state to never be saved:
-    APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
+    APPLICATION->settings()->set("MainWindowState", QString::fromUtf8((m_pages && m_pages->currentWidget() == m_home ? m_libraryState : saveState()).toBase64()));
     update();
 }
 
@@ -1620,7 +1658,7 @@ void MainWindow::on_actionViewSelectedInstFolder_triggered()
 void MainWindow::closeEvent(QCloseEvent* event)
 {
     // Save the window state and geometry.
-    APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
+    APPLICATION->settings()->set("MainWindowState", QString::fromUtf8((m_pages && m_pages->currentWidget() == m_home ? m_libraryState : saveState()).toBase64()));
     APPLICATION->settings()->set("MainWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
     event->accept();
     emit isClosing();
