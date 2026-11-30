@@ -1,0 +1,48 @@
+name: Verify release package
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Private release tag to verify
+        required: true
+        type: string
+      platform:
+        description: Packaged launcher to start
+        required: true
+        type: choice
+        options: [Linux, Windows]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ inputs.platform == 'Windows' && 'windows-2022' || 'ubuntu-24.04' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Start released Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download "$RELEASE_TAG" -R "$REPOSITORY" -p '*-Linux-x86_64.AppImage' -O BlueGoose.AppImage
+          chmod +x BlueGoose.AppImage
+          ./BlueGoose.AppImage --appimage-extract >/dev/null
+          test -s squashfs-root/share/BlueGooseLauncher/packwiz-installer.jar
+          xvfb-run -a squashfs-root/AppRun --version | tee version.txt
+          grep -F BlueGooseLauncher version.txt
+      - name: Install and start released Windows launcher
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          gh release download $env:RELEASE_TAG -R $env:REPOSITORY -p '*-Windows-x64-Setup.exe' -O Setup.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installDir = Join-Path $env:RUNNER_TEMP 'BlueGoose'
+          $setup = Start-Process .\Setup.exe -ArgumentList '/S', "/D=$installDir" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
+          if (!(Test-Path "$installDir\jars\packwiz-installer.jar")) { throw 'Missing pack installer' }
+          $launcher = Start-Process "$installDir\bluegoose.exe" -ArgumentList '--version' -Wait -PassThru
+          if ($launcher.ExitCode -ne 0) { throw "Launcher exited with $($launcher.ExitCode)" }
