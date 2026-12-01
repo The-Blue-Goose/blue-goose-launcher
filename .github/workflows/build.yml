@@ -58,8 +58,8 @@ jobs:
     env:
       ARTIFACT_NAME: ${{ matrix.platform }}-Qt6
       BUILD_PLATFORM: Blue Goose
-      BLUE_GOOSE_MSA_CLIENT_ID: ${{ vars.BLUE_GOOSE_MSA_CLIENT_ID }}
-      BLUE_GOOSE_CURSEFORGE_API_KEY: ${{ secrets.BLUE_GOOSE_CURSEFORGE_API_KEY }}
+      Launcher_MSA_CLIENT_ID: ${{ vars.Launcher_MSA_CLIENT_ID }}
+      Launcher_CURSEFORGE_API_KEY: ${{ secrets.Launcher_CURSEFORGE_API_KEY }}
       BUILD_TYPE: ${{ inputs.build-type || 'Debug' }}
       CMAKE_PRESET: ci
       QT_VERSION: 6.11.2

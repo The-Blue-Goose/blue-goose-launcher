@@ -10,7 +10,7 @@ Clone with `git clone --recurse-submodules`. Build prerequisites and platform in
 
 The private repository's **Build** workflow builds and tests Linux x86-64, Windows x64 and universal macOS (Intel and Apple Silicon), then packages the results as workflow artifacts. Dispatch with build type Release. Fork application self-updates are disabled until a dedicated feed exists. Pack updates are independent.
 
-Register the fork's Microsoft application for Minecraft sign-in and obtain its CurseForge API key. Set the Actions repository variable `BLUE_GOOSE_MSA_CLIENT_ID` and secret `BLUE_GOOSE_CURSEFORGE_API_KEY` before building for players. Local CMake builds accept those environment variables on initial configuration, or explicit `-DLauncher_MSA_CLIENT_ID=...` and `-DLauncher_CURSEFORGE_API_KEY=...`. Upstream's client identifiers are excluded from these builds. Modrinth browsing is available independently.
+Register the fork's Microsoft application for Minecraft sign-in and obtain its CurseForge API key. Set the Actions repository variable `Launcher_MSA_CLIENT_ID` and secret `Launcher_CURSEFORGE_API_KEY` before building for players. Local CMake builds accept those environment variables on initial configuration, or explicit `-DLauncher_MSA_CLIENT_ID=...` and `-DLauncher_CURSEFORGE_API_KEY=...`. Upstream's client identifiers are excluded from these builds. Modrinth browsing is available independently.
 
 ## Publishing a pack
 
