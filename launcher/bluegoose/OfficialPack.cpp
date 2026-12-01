@@ -42,6 +42,7 @@ void fetch(QUrl url, QObject* context, std::function<void(QByteArray, QString)> 
     // A live pointer changes when the server deploys. Immutable manifests and files can use the CDN cache.
     if (channel) url.setQuery("check=" + QString::number(QDateTime::currentMSecsSinceEpoch()));
     QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, APPLICATION->getUserAgent().toUtf8());
     if (channel) request.setRawHeader("Cache-Control", "no-cache");
     request.setTransferTimeout(20000);
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
