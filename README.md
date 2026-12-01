@@ -2,7 +2,7 @@
 
 A native C++/Qt Minecraft launcher for the four Blue Goose packs. The home screen opens a featured carousel and the pack library. Each entry has its own landscape, detail page and server release status. The images are original concept art. Replace the JPEGs in `launcher/bluegoose/art` with in-game screenshots whenever the packs are ready.
 
-**Prism library** opens the full instance manager. Use **Blue Goose home** on the toolbar or View menu to return. Installed official instances live in **TBG Packs**. Personal instances use Prism's normal launch path. **Accounts**, **Settings**, **Edit instance** and **Manage mods** use the original Prism dialogs. Choose **Blue Goose · Night**, **Blue Goose · Day** or **System** in the widget theme selector. The blue themes use Qt Fusion controls on all platforms.
+**Prism library** opens the full instance manager. Use **Blue Goose home** on the toolbar or View menu to return. Installed official instances live in **TBG Packs**. Right-click a pack in the list, its featured artwork, or its logo to choose a custom logo or restore the default. Custom logos are saved in the launcher data folder and remain separate from the background artwork. Personal instances use Prism's normal launch path. **Accounts**, **Settings**, **Edit instance** and **Manage mods** use the original Prism dialogs. Choose **Blue Goose · Night**, **Blue Goose · Day** or **System** in the widget theme selector. The blue themes use Qt Fusion controls on all platforms.
 
 ## Building and accounts
 

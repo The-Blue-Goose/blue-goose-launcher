@@ -5,8 +5,16 @@
 #include "minecraft/MinecraftInstance.h"
 
 #include <QAbstractButton>
+#include <QContextMenuEvent>
+#include <QFileInfo>
+#include <functional>
 #include <QBoxLayout>
 #include <QFrame>
+#include <QDir>
+#include <QFileDialog>
+#include <QImageReader>
+#include <QMenu>
+#include <QSaveFile>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
@@ -26,6 +34,76 @@ void cover(QPainter& p, QRect box, const QPixmap& image)
     const qreal scale = qreal(image.width()) / size.width();
     p.drawPixmap(box, image, QRectF(source.topLeft() * scale, source.size() * scale));
 }
+
+QString logoPath(const Pack& pack)
+{
+    return QDir(APPLICATION->dataRoot()).filePath("pack-logos/" + pack.id + ".png");
+}
+
+QPixmap packLogo(const Pack& pack)
+{
+    QPixmap logo(logoPath(pack));
+    if (logo.isNull()) logo.load(":/bluegoose/logos/" + pack.id + ".png");
+    return logo;
+}
+
+void logoMenu(QWidget* parent, const Pack& pack, const QPoint& position, const std::function<void()>& refresh)
+{
+    QMenu menu(parent);
+    auto* change = menu.addAction(QObject::tr("Change pack logo…"));
+    auto* reset = menu.addAction(QObject::tr("Restore default logo"));
+    reset->setEnabled(QFile::exists(logoPath(pack)));
+    auto* selected = menu.exec(position);
+    if (selected == reset) {
+        if (!QFile::remove(logoPath(pack)))
+            QMessageBox::warning(parent, QObject::tr("Pack logo"), QObject::tr("Could not restore the default logo."));
+        else refresh();
+    } else if (selected == change) {
+        const auto file = QFileDialog::getOpenFileName(parent, QObject::tr("Choose a pack logo"), {},
+                                                       QObject::tr("Images (*.png *.jpg *.jpeg *.webp *.bmp)"));
+        if (file.isEmpty()) return;
+        QImageReader reader(file);
+        reader.setAutoTransform(true);
+        const auto image = reader.read();
+        if (image.isNull()) {
+            QMessageBox::warning(parent, QObject::tr("Pack logo"), QObject::tr("Could not read that image."));
+            return;
+        }
+        const auto path = logoPath(pack);
+        QSaveFile output(path);
+        if (!QDir().mkpath(QFileInfo(path).absolutePath()) || !output.open(QIODevice::WriteOnly) ||
+            !image.save(&output, "PNG") || !output.commit()) {
+            QMessageBox::warning(parent, QObject::tr("Pack logo"), QObject::tr("Could not save the logo."));
+            return;
+        }
+        refresh();
+    }
+}
+
+class Logo final : public QWidget {
+public:
+    explicit Logo(const Pack& pack) : m_pack(pack), m_image(packLogo(pack)) {
+        setMinimumHeight(125);
+        setMaximumHeight(155);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        setAccessibleName(pack.title + QObject::tr(" logo"));
+        setToolTip(QObject::tr("Right-click to change the pack logo"));
+    }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        if (m_image.isNull()) return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        const auto target = m_image.size().scaled(size().boundedTo(QSize(440, height())), Qt::KeepAspectRatio);
+        painter.drawPixmap(QRect(QPoint(0, (height() - target.height()) / 2), target), m_image);
+    }
+    void contextMenuEvent(QContextMenuEvent* event) override {
+        logoMenu(this, m_pack, event->globalPos(), [this] { m_image = packLogo(m_pack); update(); });
+    }
+private:
+    Pack m_pack;
+    QPixmap m_image;
+};
 
 class Landscape final : public QWidget {
 public:
@@ -169,12 +247,17 @@ void PackHome::render(bool detail)
         connect(back, &QPushButton::clicked, this, &PackHome::showLibrary);
     }
     auto* hero = new Landscape(pack);
-    hero->setMinimumHeight(detail ? 235 : 245);
+    hero->setMinimumHeight(detail ? 300 : 310);
     auto* overlay = new QVBoxLayout(hero);
     overlay->setContentsMargins(24, 18, 24, 18);
     overlay->addStretch();
     overlay->addWidget(label(pack.genre.toUpper(), "color: #cff5ff; font-size: 12px; font-weight: bold;"));
-    overlay->addWidget(label(pack.title, "color: #ffffff; font-size: 32px; font-weight: bold;"));
+    auto* packLogoWidget = new Logo(pack);
+    overlay->addWidget(packLogoWidget);
+    hero->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(hero, &QWidget::customContextMenuRequested, hero, [this, hero, pack, detail](const QPoint& pos) {
+        logoMenu(hero, pack, hero->mapToGlobal(pos), [this, detail] { render(detail); });
+    });
     if (!detail) {
         auto* controls = new QHBoxLayout;
         auto* open = button(tr("View pack  →"), true);
@@ -234,6 +317,10 @@ void PackHome::render(bool detail)
         for (int i = 0; i < static_cast<int>(packs().size()); ++i) {
             auto* row = new PackRow(packs()[i]);
             layout->addWidget(row);
+            row->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(row, &QWidget::customContextMenuRequested, row, [this, row, i](const QPoint& pos) {
+                logoMenu(row, packs().at(i), row->mapToGlobal(pos), [this] { render(false); });
+            });
             connect(row, &QAbstractButton::clicked, this, [this, i] { m_index = i; render(true); });
         }
     }
