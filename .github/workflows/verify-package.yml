@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           if [ -n "$BUILD_RUN" ]; then
             gh run download "$BUILD_RUN" -R "$REPOSITORY" -p 'BlueGooseLauncher-Linux-*.AppImage' -D package
-            mv package/*.AppImage BlueGoose.AppImage
+            find package -type f -name "*.AppImage" -exec mv {} BlueGoose.AppImage \;
           else
             gh release download "$RELEASE_TAG" -R "$REPOSITORY" -p '*-Linux-x86_64.AppImage' -O BlueGoose.AppImage
           fi
@@ -50,7 +50,9 @@ jobs:
         run: |
           if ($env:BUILD_RUN) {
             gh run download $env:BUILD_RUN -R $env:REPOSITORY -p 'BlueGooseLauncher-Windows-MSVC-Setup-*' -D package
-            Move-Item package/BlueGooseLauncher-Setup.exe Setup.exe
+            $artifact = Get-ChildItem package -Filter "*Setup.exe" -Recurse | Select-Object -First 1
+            if (!$artifact) { throw "Installer artifact missing" }
+            Move-Item $artifact.FullName Setup.exe
           } else {
             gh release download $env:RELEASE_TAG -R $env:REPOSITORY -p '*-Windows-x64-Setup.exe' -O Setup.exe
           }
