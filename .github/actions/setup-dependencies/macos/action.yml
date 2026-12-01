@@ -12,9 +12,13 @@ runs:
   steps:
     - name: Install dependencies
       shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
       run: |
-        brew update
-        brew install ninja extra-cmake-modules temurin@17 mono
+        brew install extra-cmake-modules
+        if [[ '${{ inputs.build-type }}' == Debug ]]; then
+          brew install mono
+        fi
 
     - name: Set JAVA_HOME
       shell: bash
