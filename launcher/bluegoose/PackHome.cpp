@@ -130,7 +130,11 @@ private:
 
 class PackRow final : public QAbstractButton {
 public:
-    explicit PackRow(const Pack& pack) : m_pack(pack), m_image(pack.image()) {
+    explicit PackRow(const Pack& pack) : m_pack(pack) {
+        QImageReader reader(pack.image());
+        const auto originalSize = reader.size();
+        if (originalSize.isValid()) reader.setScaledSize(originalSize.scaled(184, 110, Qt::KeepAspectRatioByExpanding));
+        m_image = QPixmap::fromImageReader(&reader);
         setText(pack.title);
         setAccessibleDescription(pack.genre);
         setFocusPolicy(Qt::StrongFocus);

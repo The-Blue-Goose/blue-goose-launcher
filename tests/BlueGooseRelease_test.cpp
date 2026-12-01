@@ -31,6 +31,25 @@ private slots:
         if (!uid.isEmpty()) QCOMPARE(components[1].toObject()["uid"].toString(), uid);
     }
 
+    void preservesCustomComponents() {
+        BlueGoose::Release release;
+        QVERIFY(release.readManifest("[versions]\nminecraft='1.21.1'\nfabric='0.16.0'").isEmpty());
+        QJsonObject current{
+            { "formatVersion", 1 },
+            { "components", QJsonArray{
+                QJsonObject{ { "uid", "net.minecraft" }, { "version", "1.20.1" } },
+                QJsonObject{ { "uid", "net.minecraftforge" }, { "version", "old" } },
+                QJsonObject{ { "uid", "net.fabricmc.intermediary" }, { "version", "1.20.1" } },
+                QJsonObject{ { "uid", "example.custom" }, { "version", "2" } }
+            } }
+        };
+        const auto entries = release.mergeComponents(current)["components"].toArray();
+        QCOMPARE(entries.size(), 3);
+        QCOMPARE(entries[0].toObject()["version"].toString(), "1.21.1");
+        QCOMPARE(entries[1].toObject()["uid"].toString(), "net.fabricmc.fabric-loader");
+        QCOMPARE(entries[2].toObject()["uid"].toString(), "example.custom");
+    }
+
     void invalidManifest_data() {
         QTest::addColumn<QByteArray>("manifest");
         QTest::newRow("truncated TOML") << QByteArray("[versions");

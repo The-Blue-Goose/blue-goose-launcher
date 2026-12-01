@@ -100,6 +100,20 @@ QString Release::readManifest(const QByteArray& bytes)
     return {};
 }
 
+QJsonObject Release::mergeComponents(const QJsonObject& current) const
+{
+    auto result = current;
+    auto entries = components["components"].toArray();
+    for (const auto& entry : current["components"].toArray()) {
+        const auto uid = entry.toObject()["uid"].toString();
+        if (uid != "net.minecraft" && uid != "net.fabricmc.intermediary" && !loaders.values().contains(uid))
+            entries.append(entry);
+    }
+    result.insert("formatVersion", 1);
+    result.insert("components", entries);
+    return result;
+}
+
 namespace {
 bool writeFile(const QString& path, const QByteArray& data)
 {
@@ -133,7 +147,21 @@ public:
             managed.append("net.minecraft");
             for (const auto& uid : managed) {
                 if (profile->getComponentVersion(uid) != wanted.value(uid)) {
-                    if (!writeFile(QDir(inst->instanceRoot()).filePath("mmc-pack.json"), QJsonDocument(release.components).toJson())) {
+                    const auto path = QDir(inst->instanceRoot()).filePath("mmc-pack.json");
+                    QFile currentFile(path);
+                    if (!currentFile.open(QIODevice::ReadOnly)) {
+                        emitFailed(tr("Could not read the instance components."));
+                        return;
+                    }
+                    QJsonParseError parseError;
+                    const auto current = QJsonDocument::fromJson(currentFile.readAll(), &parseError);
+                    if (parseError.error != QJsonParseError::NoError || !current.isObject() ||
+                        !current.object().value("components").isArray()) {
+                        emitFailed(tr("The instance component file is invalid."));
+                        return;
+                    }
+                    currentFile.close();
+                    if (!writeFile(path, QJsonDocument(release.mergeComponents(current.object())).toJson())) {
                         emitFailed(tr("Could not save the official Minecraft and loader versions."));
                         return;
                     }
