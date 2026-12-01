@@ -6,6 +6,10 @@ on:
         description: Private release tag to verify
         required: true
         type: string
+      build_run:
+        description: Optional workflow run ID for draft artifacts
+        required: false
+        type: string
       platform:
         description: Packaged launcher to start
         required: true
@@ -22,13 +26,19 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPOSITORY: ${{ github.repository }}
       RELEASE_TAG: ${{ inputs.tag }}
+      BUILD_RUN: ${{ inputs.build_run }}
     steps:
       - name: Start released Linux AppImage
         if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
-          gh release download "$RELEASE_TAG" -R "$REPOSITORY" -p '*-Linux-x86_64.AppImage' -O BlueGoose.AppImage
+          if [ -n "$BUILD_RUN" ]; then
+            gh run download "$BUILD_RUN" -R "$REPOSITORY" -p 'BlueGooseLauncher-Linux-*.AppImage' -D package
+            mv package/*.AppImage BlueGoose.AppImage
+          else
+            gh release download "$RELEASE_TAG" -R "$REPOSITORY" -p '*-Linux-x86_64.AppImage' -O BlueGoose.AppImage
+          fi
           chmod +x BlueGoose.AppImage
           ./BlueGoose.AppImage --appimage-extract >/dev/null
           test -s squashfs-root/share/BlueGooseLauncher/packwiz-installer.jar
@@ -38,7 +48,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          gh release download $env:RELEASE_TAG -R $env:REPOSITORY -p '*-Windows-x64-Setup.exe' -O Setup.exe
+          if ($env:BUILD_RUN) {
+            gh run download $env:BUILD_RUN -R $env:REPOSITORY -p 'BlueGooseLauncher-Windows-MSVC-Setup-*' -D package
+            Move-Item package/BlueGooseLauncher-Setup.exe Setup.exe
+          } else {
+            gh release download $env:RELEASE_TAG -R $env:REPOSITORY -p '*-Windows-x64-Setup.exe' -O Setup.exe
+          }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $installDir = Join-Path $env:RUNNER_TEMP 'BlueGoose'
           $setup = Start-Process .\Setup.exe -ArgumentList '/S', "/D=$installDir" -PassThru
