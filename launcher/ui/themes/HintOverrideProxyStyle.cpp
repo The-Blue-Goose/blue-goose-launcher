@@ -18,10 +18,41 @@
 
 #include "HintOverrideProxyStyle.h"
 
+#ifdef Q_OS_MACOS
+#include <QOperatingSystemVersion>
+#include <QPainter>
+#include <QStyleOption>
+#endif
+
 HintOverrideProxyStyle::HintOverrideProxyStyle(QStyle* style) : QProxyStyle(style)
 {
     setObjectName(baseStyle()->objectName());
+
+#ifdef Q_OS_MACOS
+    m_drawItemChecksInLocalCoordinates = objectName() == QStringLiteral("macos") && QOperatingSystemVersion::current().majorVersion() >= 27;
+#endif
 }
+
+#ifdef Q_OS_MACOS
+void HintOverrideProxyStyle::drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter, const QWidget* widget) const
+{
+    if (element == PE_IndicatorItemViewItemCheck && m_drawItemChecksInLocalCoordinates) {
+        if (const auto* item = qstyleoption_cast<const QStyleOptionViewItem*>(option)) {
+            // AppKit clips later rows when Qt passes their view-relative coordinates (PrismLauncher #5661).
+            // Keep the native indicator and paint it at a local origin translated to the row.
+            QStyleOptionViewItem checkbox(*item);
+            painter->save();
+            painter->translate(checkbox.rect.topLeft());
+            checkbox.rect.moveTopLeft(QPoint());
+            QProxyStyle::drawPrimitive(element, &checkbox, painter, widget);
+            painter->restore();
+            return;
+        }
+    }
+
+    QProxyStyle::drawPrimitive(element, option, painter, widget);
+}
+#endif
 
 int HintOverrideProxyStyle::styleHint(QStyle::StyleHint hint,
                                       const QStyleOption* option,
