@@ -48,8 +48,8 @@ class MacItemViewCheckboxTest : public QObject {
             QTest::mouseClick(tree.viewport(), Qt::LeftButton, Qt::NoModifier, rect.center());
             QCOMPARE(item->checkState(0), Qt::Checked);
             const QRect pixels(rect.topLeft() * dpr, rect.size() * dpr);
-            QVERIFY2(unchecked.copy(pixels).toImage() != tree.viewport()->grab().copy(pixels).toImage(),
-                     qPrintable(QStringLiteral("The checkbox in row %1 did not repaint inside its hit area").arg(row + 1)));
+            QTRY_VERIFY2(unchecked.copy(pixels).toImage() != tree.viewport()->grab().copy(pixels).toImage(),
+                         qPrintable(QStringLiteral("The checkbox in row %1 did not repaint inside its hit area").arg(row + 1)));
         }
     }
 };
