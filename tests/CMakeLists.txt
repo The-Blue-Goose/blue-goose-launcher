@@ -29,6 +29,10 @@ set(TEST_SOURCES
     Commandline_test.cpp
 )
 
+if(APPLE)
+    list(APPEND TEST_SOURCES MacItemViewCheckbox_test.cpp)
+endif()
+
 # NOTE(@getchoo): Very funny way of aliasing the Qt generated `main` test functions to respective filenames
 # This is required for any test file passed to `create_test_sourcelist()`
 foreach(src ${TEST_SOURCES})
@@ -53,6 +57,10 @@ foreach(test ${TEST_NAMES})
     string(REPLACE "_test" "" display_name ${test})
     add_test(NAME ${display_name} COMMAND LauncherTests ${test})
 endforeach()
+
+if(APPLE)
+    set_tests_properties(MacItemViewCheckbox PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=cocoa" SKIP_RETURN_CODE 77)
+endif()
 
 #[[
 # TODO(@getchoo): Use this when we can use CMake 4.4 as our minimum version....one day
