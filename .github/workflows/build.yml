@@ -1,7 +1,7 @@
 name: Build
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.platform || 'all' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.macos-runner || 'macos-26' }}
   cancel-in-progress: true
 
 on:
@@ -28,6 +28,11 @@ on:
         description: Type of build (Debug or Release)
         type: string
         default: Debug
+      macos-runner:
+        description: Runner for the universal macOS package
+        type: choice
+        options: [macos-26, macos-26-intel, xcode-27]
+        default: macos-26
 
 permissions: {}
 
@@ -49,7 +54,7 @@ jobs:
       matrix:
         platform: ${{ fromJSON(inputs.platform && inputs.platform != 'all' && format('["{0}"]', inputs.platform) || '["Linux","Windows-MSVC","macOS"]') }}
 
-    runs-on: ${{ matrix.platform == 'Windows-MSVC' && 'windows-2022' || matrix.platform == 'macOS' && 'macos-26' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.platform == 'Windows-MSVC' && 'windows-2022' || matrix.platform == 'macOS' && (inputs.macos-runner || 'macos-26') || 'ubuntu-24.04' }}
 
     defaults:
       run:
@@ -90,11 +95,41 @@ jobs:
       # BUILD
       ##
 
+      # Dependency archives are reusable across launcher commits with the same toolchain.
+      - name: Set up macOS dependency cache
+        if: runner.os == 'macOS'
+        id: macos-cache
+        env:
+          VCPKG_INPUTS: ${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}
+        run: |
+          archives="$RUNNER_TEMP/vcpkg-archives"
+          mkdir -p "$archives"
+          echo "VCPKG_BINARY_SOURCES=clear;files,$archives,readwrite" >> "$GITHUB_ENV"
+          toolchain=$( { git rev-parse HEAD:cmake/vcpkg; xcodebuild -version; xcrun --sdk macosx --show-sdk-version; } | shasum -a 256 | cut -d ' ' -f 1)
+          echo "key=vcpkg-macos-v1-$RUNNER_ARCH-$toolchain-$MACOSX_DEPLOYMENT_TARGET-$VCPKG_INPUTS" >> "$GITHUB_OUTPUT"
+
+      - name: Restore macOS dependency archives
+        if: runner.os == 'macOS'
+        id: restore-macos-dependencies
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: ${{ steps.macos-cache.outputs.key }}
+
       - name: Configure project
         run: |
           cmake --preset "$CMAKE_PRESET" -DENABLE_LTO=OFF -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET"
 
+      - name: Save macOS dependency archives
+        if: runner.os == 'macOS' && steps.restore-macos-dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: ${{ steps.macos-cache.outputs.key }}
+
       - name: Run build
+        env:
+          NINJA_STATUS: '[%f/%t %es] '
         run: |
           cmake --build --preset "$CMAKE_PRESET" --config "$BUILD_TYPE"
 
