@@ -32,7 +32,7 @@ inputs:
     description: Password used for notarizing macOS builds
     required: false
   sparkle-ed25519-key:
-    description: Private key for signing Sparkle updates
+    description: Private key exported by Sparkle's generate_keys for signing updates
     required: false
 
 runs:
@@ -117,23 +117,30 @@ runs:
 
     - name: Make Sparkle signature
       shell: bash
+      env:
+        SPARKLE_PRIVATE_KEY: ${{ inputs.sparkle-ed25519-key }}
       run: |
-        if [ '${{ inputs.sparkle-ed25519-key }}' != '' ]; then
-          echo '${{ inputs.sparkle-ed25519-key }}' > ed25519-priv.pem
-          signature_zip=$(/opt/homebrew/opt/openssl@3/bin/openssl pkeyutl -sign -rawin -in ${{ github.workspace }}/BlueGooseLauncher.zip -inkey ed25519-priv.pem | openssl base64 | tr -d \\n)
-          signature_dmg=$(/opt/homebrew/opt/openssl@3/bin/openssl pkeyutl -sign -rawin -in ${{ github.workspace }}/BlueGooseLauncher.dmg -inkey ed25519-priv.pem | openssl base64 | tr -d \\n) 
-          rm ed25519-priv.pem
-          cat >> $GITHUB_STEP_SUMMARY << EOF
-        ### Artifact Information :information_source:
-        - :memo: Sparkle Signature (ed25519): \`$signature_zip\` (ZIP)
-        - :memo: Sparkle Signature (ed25519): \`$signature_dmg\` (DMG)
-        EOF
-        else
-          cat >> $GITHUB_STEP_SUMMARY << EOF
-        ### Artifact Information :information_source:
-        - :warning: Sparkle Signature (ed25519): No private key available (likely a pull request or fork)
-        EOF
+        if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
+          echo "Sparkle update signing skipped because no signing key was supplied." >> "$GITHUB_STEP_SUMMARY"
+          exit 0
         fi
+
+        sparkle_url=$(sed -n 's/^MACOSX_SPARKLE_DOWNLOAD_URL:STRING=//p' build/CMakeCache.txt)
+        sparkle_sha256=$(sed -n 's/^MACOSX_SPARKLE_SHA256:STRING=//p' build/CMakeCache.txt)
+        sparkle_tools=$(mktemp -d "$RUNNER_TEMP/sparkle.XXXXXXXX")
+        trap 'rm -r "$sparkle_tools"' EXIT
+
+        curl --fail --silent --show-error --location --retry 3 "$sparkle_url" -o "$sparkle_tools/sparkle.tar.xz"
+        printf '%s  %s\n' "$sparkle_sha256" "$sparkle_tools/sparkle.tar.xz" | shasum -a 256 -c -
+        tar -xf "$sparkle_tools/sparkle.tar.xz" -C "$sparkle_tools" ./bin/sign_update
+
+        signature_zip=$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$sparkle_tools/bin/sign_update" --ed-key-file - -p BlueGooseLauncher.zip)
+        signature_dmg=$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$sparkle_tools/bin/sign_update" --ed-key-file - -p BlueGooseLauncher.dmg)
+        {
+          printf '### Sparkle update signatures\n'
+          printf -- '- ZIP: `%s`\n' "$signature_zip"
+          printf -- '- DMG: `%s`\n' "$signature_dmg"
+        } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Upload binary tarball
       uses: actions/upload-artifact@v7
