@@ -6,13 +6,13 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <link>https://github.com/The-Blue-Goose/blue-goose-launcher/releases</link>
     <description>Private macOS development previews</description>
     <item>
-      <title>Blue Goose Launcher 0.1.3 Preview</title>
-      <sparkle:version>0.1.3</sparkle:version>
-      <sparkle:shortVersionString>0.1.3</sparkle:shortVersionString>
-      <enclosure url="https://api.github.com/repos/The-Blue-Goose/blue-goose-launcher/releases/assets/832623593" length="63315538" type="application/octet-stream" sparkle:edSignature="ji7p7JuvLtiMPgNOKwkK7crRr4Q6CnKkL1ufASclE05t65jHa7cNC4FImB+kFvWJ15AD75K+mhy4t5oov5JwAQ=="></enclosure>
+      <title>Blue Goose Launcher 0.1.4 Preview</title>
+      <sparkle:version>0.1.4</sparkle:version>
+      <sparkle:shortVersionString>0.1.4</sparkle:shortVersionString>
+      <enclosure url="https://api.github.com/repos/The-Blue-Goose/blue-goose-launcher/releases/assets/832634884" length="63301730" type="application/octet-stream" sparkle:edSignature="KiyFIQx+rGdxP0FcPqBRhgb241PTL2ffA8Xr4w4L1d7cMzz7mbk5oCpDeSz9LHsH8oT6+paYmqaE4/MJTEfzBw=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: H3j92+2wP9IEzVOdXt2c7ZTh7Nf3bAe9rp5JJD/ttXI3aWf2oOrN1oJXuKFbFYskXZT+/l/E72Wyz4SAfDSLAA==
+edSignature: DWXWe9O89XNbPIDFyMOSV6KgM40GMrqfJXtAIkFEnnp5Awt/NBUeDOiulPE18X/M4WWdVNdot07ME8Fv34hpCA==
 length: 1085
 -->
