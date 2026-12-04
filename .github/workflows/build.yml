@@ -17,6 +17,9 @@ on:
       environment:
         description: Deployment environment to run under
         type: string
+      preview-version:
+        description: Blue Goose version shown by the macOS preview
+        type: string
   workflow_dispatch:
     inputs:
       platform:
@@ -33,6 +36,9 @@ on:
         type: choice
         options: [macos-26, macos-26-intel, xcode-27]
         default: macos-26
+      preview-version:
+        description: Blue Goose version shown by the macOS preview (for example, 0.1.3)
+        type: string
 
 permissions: {}
 
@@ -117,8 +123,21 @@ jobs:
           key: ${{ steps.macos-cache.outputs.key }}
 
       - name: Configure project
+        env:
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED25519_PUBLIC_KEY }}
+          PREVIEW_VERSION: ${{ inputs.preview-version }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
         run: |
-          cmake --preset "$CMAKE_PRESET" -DENABLE_LTO=OFF -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET"
+          updater_options=()
+          if [[ "$RUNNER_OS" == macOS && -n "$PREVIEW_VERSION" ]]; then
+            [[ "$PREVIEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && -n "$SPARKLE_PUBLIC_KEY" ]]
+            updater_options+=(
+              "-DLauncher_MACOS_PREVIEW_VERSION=$PREVIEW_VERSION"
+              "-DMACOSX_SPARKLE_UPDATE_PUBLIC_KEY=$SPARKLE_PUBLIC_KEY"
+              "-DMACOSX_SPARKLE_UPDATE_FEED_URL=https://api.github.com/repos/$RELEASE_REPOSITORY/contents/updates/macos.xml"
+            )
+          fi
+          cmake --preset "$CMAKE_PRESET" -DENABLE_LTO=OFF -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET" "${updater_options[@]}"
 
       - name: Save macOS dependency archives
         if: runner.os == 'macOS' && steps.restore-macos-dependencies.outputs.cache-hit != 'true'

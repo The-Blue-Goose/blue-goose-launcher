@@ -23,6 +23,11 @@
 #include <Cocoa/Cocoa.h>
 #include <Sparkle/Sparkle.h>
 
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QStandardPaths>
+#include <QTimer>
+
 @interface UpdaterObserver : NSObject
 
 @property(nonatomic, readonly) SPUUpdater* updater;
@@ -59,6 +64,8 @@
 @interface UpdaterDelegate : NSObject <SPUUpdaterDelegate>
 
 @property(nonatomic, copy) NSSet<NSString*>* allowedChannels;
+@property(nonatomic, retain) NSURL* privateFeedURL;
+@property(nonatomic, copy) NSString* assetPathPrefix;
 
 @end
 
@@ -66,6 +73,43 @@
 
 - (NSSet<NSString*>*)allowedChannelsForUpdater:(SPUUpdater*)updater {
     return _allowedChannels;
+}
+
+- (void)dealloc {
+    [_allowedChannels release];
+    [_privateFeedURL release];
+    [_assetPathPrefix release];
+    [super dealloc];
+}
+
+- (NSString*)feedURLStringForUpdater:(SPUUpdater*)updater {
+    return self.privateFeedURL.absoluteString;
+}
+
+- (BOOL)updater:(SPUUpdater*)updater mayPerformUpdateCheck:(SPUUpdateCheck)updateCheck error:(NSError**)error {
+    if (self.privateFeedURL == nil || updater.httpHeaders[@"Authorization"] != nil) {
+        return YES;
+    }
+    if (error != nullptr) {
+        *error = [NSError errorWithDomain:@"BlueGoosePrivateUpdates" code:1 userInfo:@{
+            NSLocalizedDescriptionKey: @"Sign in with GitHub CLI using an account with access to Blue Goose, then reopen the launcher."
+        }];
+    }
+    return NO;
+}
+
+- (void)updater:(SPUUpdater*)updater willDownloadUpdate:(SUAppcastItem*)item withRequest:(NSMutableURLRequest*)request {
+    if (self.privateFeedURL == nil) {
+        return;
+    }
+    NSURL* url = request.URL;
+    if ([url.scheme isEqualToString:@"https"] && [url.host isEqualToString:@"api.github.com"] && url.port == nil &&
+        [url.path hasPrefix:self.assetPathPrefix]) {
+        [request setValue:updater.httpHeaders[@"Authorization"] forHTTPHeaderField:@"Authorization"];
+        [request setValue:@"application/octet-stream" forHTTPHeaderField:@"Accept"];
+    } else {
+        [request setValue:nil forHTTPHeaderField:@"Authorization"];
+    }
 }
 
 @end
@@ -87,9 +131,20 @@ MacSparkleUpdater::MacSparkleUpdater() {
 
     // Delegate is used for setting/getting allowed update channels.
     priv->updaterDelegate = [[UpdaterDelegate alloc] init];
+    NSString* configuredFeed = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURL"];
+    NSURL* feedURL = [NSURL URLWithString:configuredFeed];
+    NSString* feedPath = feedURL.path;
+    NSString* feedSuffix = @"/contents/updates/macos.xml";
+    const bool privateFeed = [feedURL.scheme isEqualToString:@"https"] && [feedURL.host isEqualToString:@"api.github.com"] &&
+                             feedURL.port == nil && [feedPath hasPrefix:@"/repos/"] && [feedPath hasSuffix:feedSuffix];
+    if (privateFeed) {
+        priv->updaterDelegate.privateFeedURL = feedURL;
+        NSString* repositoryPath = [feedPath substringToIndex:feedPath.length - feedSuffix.length];
+        priv->updaterDelegate.assetPathPrefix = [repositoryPath stringByAppendingString:@"/releases/assets/"];
+    }
 
     // Controller is the interface for actually doing the updates.
-    priv->updaterController = [[SPUStandardUpdaterController alloc] initWithStartingUpdater:true
+    priv->updaterController = [[SPUStandardUpdaterController alloc] initWithStartingUpdater:!privateFeed
                                                                             updaterDelegate:priv->updaterDelegate
                                                                          userDriverDelegate:nil];
 
@@ -98,6 +153,45 @@ MacSparkleUpdater::MacSparkleUpdater() {
     priv->updaterObserver.callback = ^(bool canCheck) {
       emit canCheckForUpdatesChanged(canCheck);
     };
+
+    if (!privateFeed) {
+        return;
+    }
+
+    // Finder-launched apps may not inherit the shell's Homebrew PATH.
+    auto searchPaths = qEnvironmentVariable("PATH").split(u':', Qt::SkipEmptyParts);
+    searchPaths.append({ QStringLiteral("/opt/homebrew/bin"), QStringLiteral("/usr/local/bin") });
+    const auto gh = QStandardPaths::findExecutable(QStringLiteral("gh"), searchPaths);
+    if (gh.isEmpty()) {
+        [priv->updaterController startUpdater];
+        return;
+    }
+
+    auto* auth = new QProcess(this);
+    auto environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("GH_PROMPT_DISABLED"), QStringLiteral("1"));
+    auth->setProcessEnvironment(environment);
+    connect(auth, &QProcess::finished, this, [this, auth](int code, QProcess::ExitStatus status) {
+        if (code == 0 && status == QProcess::NormalExit) {
+            const auto token = QString::fromLatin1(auth->readAllStandardOutput().trimmed());
+            if (!token.isEmpty()) {
+                priv->updaterController.updater.httpHeaders = @{
+                    @"Authorization": [@"Bearer " stringByAppendingString:token.toNSString()],
+                    @"Accept": @"application/vnd.github.raw+json"
+                };
+            }
+        }
+        [priv->updaterController startUpdater];
+        auth->deleteLater();
+    });
+    connect(auth, &QProcess::errorOccurred, this, [this, auth](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            [priv->updaterController startUpdater];
+            auth->deleteLater();
+        }
+    });
+    auth->start(gh, { QStringLiteral("auth"), QStringLiteral("token"), QStringLiteral("--hostname"), QStringLiteral("github.com") });
+    QTimer::singleShot(5000, auth, [auth] { auth->kill(); });
 }
 
 MacSparkleUpdater::~MacSparkleUpdater() {
