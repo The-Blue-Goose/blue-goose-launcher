@@ -49,7 +49,7 @@ def main():
     with ZipFile(args.archive) as archive:
         metadata = plistlib.loads(archive.read("Blue Goose Launcher.app/Contents/Info.plist"))
     version = metadata["CFBundleVersion"]
-    expected_feed = f"https://api.github.com/repos/{args.repo}/contents/updates/macos.xml"
+    expected_feed = f"https://raw.githubusercontent.com/{args.repo}/refs/heads/main/updates/macos.xml"
     if args.tag != f"v{version}-preview" or metadata.get("SUFeedURL") != expected_feed:
         raise SystemExit("The bundle must have a matching preview version and a configured updater")
     new_version = version_parts(version)

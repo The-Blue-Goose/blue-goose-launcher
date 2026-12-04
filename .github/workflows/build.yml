@@ -134,7 +134,7 @@ jobs:
             updater_options+=(
               "-DLauncher_MACOS_PREVIEW_VERSION=$PREVIEW_VERSION"
               "-DMACOSX_SPARKLE_UPDATE_PUBLIC_KEY=$SPARKLE_PUBLIC_KEY"
-              "-DMACOSX_SPARKLE_UPDATE_FEED_URL=https://api.github.com/repos/$RELEASE_REPOSITORY/contents/updates/macos.xml"
+              "-DMACOSX_SPARKLE_UPDATE_FEED_URL=https://raw.githubusercontent.com/$RELEASE_REPOSITORY/refs/heads/main/updates/macos.xml"
             )
           fi
           cmake --preset "$CMAKE_PRESET" -DENABLE_LTO=OFF -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET" "${updater_options[@]}"

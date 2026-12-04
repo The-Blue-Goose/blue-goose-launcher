@@ -134,13 +134,14 @@ MacSparkleUpdater::MacSparkleUpdater() {
     NSString* configuredFeed = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURL"];
     NSURL* feedURL = [NSURL URLWithString:configuredFeed];
     NSString* feedPath = feedURL.path;
-    NSString* feedSuffix = @"/contents/updates/macos.xml";
-    const bool privateFeed = [feedURL.scheme isEqualToString:@"https"] && [feedURL.host isEqualToString:@"api.github.com"] &&
-                             feedURL.port == nil && [feedPath hasPrefix:@"/repos/"] && [feedPath hasSuffix:feedSuffix];
+    // Sparkle sets its appcast Accept header, so use GitHub's raw endpoint instead of content negotiation.
+    NSString* feedSuffix = @"/refs/heads/main/updates/macos.xml";
+    const bool privateFeed = [feedURL.scheme isEqualToString:@"https"] && [feedURL.host isEqualToString:@"raw.githubusercontent.com"] &&
+                             feedURL.port == nil && [feedPath hasSuffix:feedSuffix];
     if (privateFeed) {
         priv->updaterDelegate.privateFeedURL = feedURL;
         NSString* repositoryPath = [feedPath substringToIndex:feedPath.length - feedSuffix.length];
-        priv->updaterDelegate.assetPathPrefix = [repositoryPath stringByAppendingString:@"/releases/assets/"];
+        priv->updaterDelegate.assetPathPrefix = [NSString stringWithFormat:@"/repos%@/releases/assets/", repositoryPath];
     }
 
     // Controller is the interface for actually doing the updates.
@@ -176,8 +177,7 @@ MacSparkleUpdater::MacSparkleUpdater() {
             const auto token = QString::fromLatin1(auth->readAllStandardOutput().trimmed());
             if (!token.isEmpty()) {
                 priv->updaterController.updater.httpHeaders = @{
-                    @"Authorization": [@"Bearer " stringByAppendingString:token.toNSString()],
-                    @"Accept": @"application/vnd.github.raw+json"
+                    @"Authorization": [@"Bearer " stringByAppendingString:token.toNSString()]
                 };
             }
         }
