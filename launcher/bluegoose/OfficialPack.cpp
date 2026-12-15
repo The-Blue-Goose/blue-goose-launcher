@@ -16,6 +16,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <toml++/toml.h>
 
 namespace BlueGoose {
@@ -36,6 +37,7 @@ const QMap<QString, QString> loaders{
     { "fabric", "net.fabricmc.fabric-loader" }, { "quilt", "org.quiltmc.quilt-loader" },
     { "forge", "net.minecraftforge" }, { "neoforge", "net.neoforged" }
 };
+const auto loaderIds = loaders.values();
 
 void fetch(QUrl url, QObject* context, std::function<void(QByteArray, QString)> done, bool channel)
 {
@@ -47,9 +49,25 @@ void fetch(QUrl url, QObject* context, std::function<void(QByteArray, QString)> 
     request.setTransferTimeout(20000);
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     auto* reply = APPLICATION->network()->get(request);
-    QObject::connect(context, &QObject::destroyed, reply, &QNetworkReply::abort);
+    // Bound memory even for an oversized chunked response. The transfer timeout alone
+    // does not stop a server that trickles bytes indefinitely.
+    const qint64 limit = channel ? 128 : 1024 * 1024;
+    reply->setReadBufferSize(limit + 1);
+    QObject::connect(reply, &QNetworkReply::readyRead, reply, [reply, limit] {
+        if (reply->bytesAvailable() > limit) reply->abort();
+    });
+    QTimer::singleShot(30000, reply, &QNetworkReply::abort);
+    QObject::connect(context, &QObject::destroyed, reply, [reply, context] {
+        // abort() can emit finished synchronously during page teardown.
+        QObject::disconnect(reply, nullptr, context, nullptr);
+        if (reply->isRunning()) reply->abort();
+    });
     QObject::connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    QObject::connect(reply, &QNetworkReply::finished, context, [reply, done, channel] {
+    QObject::connect(reply, &QNetworkReply::finished, context, [reply, done, channel, limit] {
+        if (reply->bytesAvailable() > limit) {
+            done({}, QObject::tr("The server release response is too large."));
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
             const bool missing = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 404;
             done({}, channel && missing ? QObject::tr("Awaiting the first server release.") : reply->errorString());
@@ -63,6 +81,8 @@ void fetch(QUrl url, QObject* context, std::function<void(QByteArray, QString)> 
 
 QString Release::readManifest(const QByteArray& bytes)
 {
+    version.clear();
+    components = {};
     toml::table pack;
 #if TOML_EXCEPTIONS
     try {
@@ -85,8 +105,14 @@ QString Release::readManifest(const QByteArray& bytes)
         const auto componentVersion = value.value<std::string>();
         if (!componentVersion || componentVersion->empty() || (name != "minecraft" && !loaders.contains(name)))
             return QObject::tr("Unsupported pack version field: %1").arg(name);
+        const auto text = QString::fromStdString(*componentVersion);
+        // Component versions become local metadata filenames. Allow legacy names with spaces.
+        if (text.size() > 128 || text != text.trimmed() || text == "." || text == ".." ||
+            text.contains('/') || text.contains('\\') || text.contains(':') ||
+            std::any_of(text.cbegin(), text.cend(), [](QChar c) { return !c.isPrint(); }))
+            return QObject::tr("Invalid version for %1.").arg(name);
         QJsonObject component{ { "uid", name == "minecraft" ? "net.minecraft" : loaders.value(name) },
-                               { "version", QString::fromStdString(*componentVersion) } };
+                               { "version", text } };
         if (name == "minecraft") {
             component.insert("important", true);
             entries.prepend(component);
@@ -107,7 +133,7 @@ QJsonObject Release::mergeComponents(const QJsonObject& current) const
     auto entries = components["components"].toArray();
     for (const auto& entry : current["components"].toArray()) {
         const auto uid = entry.toObject()["uid"].toString();
-        if (uid != "net.minecraft" && uid != "net.fabricmc.intermediary" && !loaders.values().contains(uid))
+        if (uid != "net.minecraft" && uid != "net.fabricmc.intermediary" && !loaderIds.contains(uid))
             entries.append(entry);
     }
     result.insert("formatVersion", 1);
@@ -122,9 +148,51 @@ bool writeFile(const QString& path, const QByteArray& data)
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
+} // namespace
+
+QString Release::syncComponents(const QString& path) const
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return QObject::tr("Could not read the instance components.");
+    const auto current = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    if (current.value("formatVersion").toInt() != 1 || !current.value("components").isArray())
+        return QObject::tr("Invalid or unsupported instance component file.");
+
+    // Check the file Prism is about to reload, including disabled or duplicate loaders.
+    // A failed or interrupted launch can leave the in-memory profile one revision behind.
+    QMap<QString, QString> required;
+    for (const auto entry : components["components"].toArray()) {
+        const auto c = entry.toObject();
+        required.insert(c["uid"].toString(), c["version"].toString());
+    }
+    if (!required.contains("net.minecraft"))
+        return QObject::tr("The pack must specify a Minecraft version.");
+
+    bool changed = false;
+    for (const auto entry : current["components"].toArray()) {
+        const auto c = entry.toObject();
+        const auto uid = c["uid"].toString();
+        if (uid.isEmpty())
+            return QObject::tr("Invalid instance component.");
+        if (uid != "net.minecraft" && !loaderIds.contains(uid))
+            continue;
+        const auto expected = required.take(uid);
+        if (expected.isEmpty() || c["version"].toString() != expected || c["disabled"].toBool())
+            changed = true;
+    }
+    if (!changed && required.isEmpty())
+        return {}; // Keep the existing dependency cache and avoid a write on normal launches.
+    if (!writeFile(path, QJsonDocument(mergeComponents(current)).toJson()))
+        return QObject::tr("Could not save the official Minecraft and loader versions.");
+    return {};
+}
+
+namespace {
 class CheckRelease final : public LaunchStep {
 public:
-    CheckRelease(LaunchTask* task, std::shared_ptr<Release> release) : LaunchStep(task), m_release(std::move(release)) {}
+    CheckRelease(LaunchTask* task, std::shared_ptr<Release> release) : LaunchStep(task), m_release(std::move(release)) { setAbortable(true); }
     void executeTask() override
     {
         auto* inst = m_parent->instance();
@@ -137,38 +205,12 @@ public:
                 emitFailed(tr("Instance components are being updated. Try again when the update finishes."));
                 return;
             }
-            profile->saveNow();
-            // Preserve Prism's dependency cache when the required components already match.
-            QMap<QString, QString> wanted;
-            for (const auto entry : release.components["components"].toArray()) {
-                auto c = entry.toObject();
-                wanted.insert(c["uid"].toString(), c["version"].toString());
+            if (!profile->saveNow()) {
+                emitFailed(tr("Could not save pending changes to the instance components."));
+                return;
             }
-            QStringList managed = loaders.values();
-            managed.append("net.minecraft");
-            for (const auto& uid : managed) {
-                if (profile->getComponentVersion(uid) != wanted.value(uid)) {
-                    const auto path = QDir(inst->instanceRoot()).filePath("mmc-pack.json");
-                    QFile currentFile(path);
-                    if (!currentFile.open(QIODevice::ReadOnly)) {
-                        emitFailed(tr("Could not read the instance components."));
-                        return;
-                    }
-                    QJsonParseError parseError;
-                    const auto current = QJsonDocument::fromJson(currentFile.readAll(), &parseError);
-                    if (parseError.error != QJsonParseError::NoError || !current.isObject() ||
-                        !current.object().value("components").isArray()) {
-                        emitFailed(tr("The instance component file is invalid."));
-                        return;
-                    }
-                    currentFile.close();
-                    if (!writeFile(path, QJsonDocument(release.mergeComponents(current.object())).toJson())) {
-                        emitFailed(tr("Could not save the official Minecraft and loader versions."));
-                        return;
-                    }
-                    break;
-                }
-            }
+            const auto failure = release.syncComponents(QDir(inst->instanceRoot()).filePath("mmc-pack.json"));
+            if (!failure.isEmpty()) { emitFailed(failure); return; }
             *m_release = std::move(release);
             emitSucceeded();
         });
@@ -190,10 +232,19 @@ void fetchRelease(const QString& id, QObject* context, ReleaseCallback done)
         static const QRegularExpression validCommit("^[0-9a-f]{40}$");
         if (!validCommit.match(commit).hasMatch()) { done({}, QObject::tr("Invalid server release commit.")); return; }
         const QUrl manifest(repo + commit + "/" + id + "/pack.toml");
-        fetch(manifest, context, [manifest, done](QByteArray bytes, QString failure) {
+        // Always recheck the live pointer. Only reuse a validated, immutable manifest
+        // for that exact commit, keeping at most one entry per official pack.
+        static QMap<QString, Release> cached;
+        const auto found = cached.constFind(id);
+        if (found != cached.cend() && found->manifest == manifest) {
+            done(*found, {});
+            return;
+        }
+        fetch(manifest, context, [id, manifest, done](QByteArray bytes, QString failure) {
             Release release;
             release.manifest = manifest;
             if (failure.isEmpty()) failure = release.readManifest(bytes);
+            if (failure.isEmpty()) cached.insert(id, release);
             done(release, failure);
         }, false);
     }, true);

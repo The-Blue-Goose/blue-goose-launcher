@@ -60,7 +60,7 @@ QVariant BaseVersionList::data(const QModelIndex& index, int role) const
     if (!index.isValid())
         return QVariant();
 
-    if (index.row() > count())
+    if (index.row() >= count())
         return QVariant();
 
     BaseVersion::Ptr version = at(index.row());

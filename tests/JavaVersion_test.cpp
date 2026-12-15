@@ -1,10 +1,32 @@
+#include <QSignalSpy>
 #include <QTest>
+
+#include <java/JavaInstallList.h>
 
 #include <java/JavaVersion.h>
 
 class JavaVersionTest : public QObject {
     Q_OBJECT
    private slots:
+    void installListRefresh()
+    {
+        JavaInstallList list;
+        QSignalSpy resetting(&list, &QAbstractItemModel::modelAboutToBeReset);
+        QSignalSpy reset(&list, &QAbstractItemModel::modelReset);
+        auto newer = std::make_shared<JavaInstall>("21", "arm64", "jdk21");
+        auto older = std::make_shared<JavaInstall>("17", "arm64", "jdk17");
+        list.updateListData({ newer, older });
+        QCOMPARE(resetting.count(), 1);
+        QCOMPARE(reset.count(), 1);
+        QCOMPARE(list.at(0)->descriptor(), older->descriptor());
+        const auto last = list.index(1, 0);
+        QVERIFY(last.isValid());
+        list.updateListData({ older });
+        QCOMPARE(resetting.count(), 2);
+        QCOMPARE(reset.count(), 2);
+        QVERIFY(!list.data(last, BaseVersionList::VersionRole).isValid());
+    }
+
     void test_Parse_data()
     {
         QTest::addColumn<QString>("string");

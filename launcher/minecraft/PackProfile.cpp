@@ -233,11 +233,12 @@ Result<> loadPackProfile(PackProfile* parent, const QString& filename, Component
 
 // BEGIN: save/load logic
 
-void PackProfile::saveNow()
+bool PackProfile::saveNow()
 {
     if (saveIsScheduled() && save_internal()) {
         d->m_saveTimer.stop();
     }
+    return !saveIsScheduled();
 }
 
 bool PackProfile::saveIsScheduled() const

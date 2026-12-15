@@ -23,6 +23,7 @@ struct Release {
     QString version;
     QJsonObject components;
     QString readManifest(const QByteArray& bytes);
+    QString syncComponents(const QString& path) const;
     QJsonObject mergeComponents(const QJsonObject& current) const;
 };
 

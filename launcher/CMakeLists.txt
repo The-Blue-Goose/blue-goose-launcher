@@ -1240,7 +1240,7 @@ endif()
 target_link_libraries(Launcher_logic
     Launcher_murmur2
     nbt++
-    ${ZLIB_LIBRARIES}
+    ZLIB::ZLIB
     qdcss
     BuildConfig
     Qt${QT_VERSION_MAJOR}::Widgets
@@ -1361,7 +1361,7 @@ if(Launcher_BUILD_UPDATER)
     endif()
 
     target_link_libraries(prism_updater_logic
-        ${ZLIB_LIBRARIES}
+        ZLIB::ZLIB
         BuildConfig
         Qt${QT_VERSION_MAJOR}::Widgets
         Qt${QT_VERSION_MAJOR}::Core

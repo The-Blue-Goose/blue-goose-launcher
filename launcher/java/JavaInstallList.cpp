@@ -39,6 +39,7 @@
 
 #include <QDebug>
 #include <algorithm>
+#include <utility>
 
 #include "Application.h"
 #include "java/JavaChecker.h"
@@ -95,7 +96,7 @@ QVariant JavaInstallList::data(const QModelIndex& index, int role) const
     if (!index.isValid())
         return QVariant();
 
-    if (index.row() > count())
+    if (index.row() >= count())
         return QVariant();
 
     auto version = std::dynamic_pointer_cast<JavaInstall>(m_vlist[index.row()]);
@@ -126,21 +127,19 @@ BaseVersionList::RoleList JavaInstallList::providesRoles() const
     return { VersionPointerRole, VersionIdRole, VersionRole, RecommendedRole, PathRole, CPUArchitectureRole };
 }
 
-void JavaInstallList::updateListData(QList<BaseVersion::Ptr> versions)
+static bool sortJavas(const BaseVersion::Ptr& left, const BaseVersion::Ptr& right)
 {
-    beginResetModel();
-    m_vlist = versions;
-    sortVersions();
-    endResetModel();
-    m_status = Status::Done;
-    m_load_task.reset();
+    return *left < *right;
 }
 
-bool sortJavas(BaseVersion::Ptr left, BaseVersion::Ptr right)
+void JavaInstallList::updateListData(QList<BaseVersion::Ptr> versions)
 {
-    auto rleft = std::dynamic_pointer_cast<JavaInstall>(right);
-    auto rright = std::dynamic_pointer_cast<JavaInstall>(left);
-    return (*rleft) > (*rright);
+    std::sort(versions.begin(), versions.end(), sortJavas);
+    beginResetModel();
+    m_vlist = std::move(versions);
+    m_status = Status::Done;
+    endResetModel();
+    m_load_task.reset();
 }
 
 void JavaInstallList::sortVersions()

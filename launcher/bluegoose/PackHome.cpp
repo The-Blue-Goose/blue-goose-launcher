@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QPixmapCache>
 #include <QScrollArea>
 #include <QScrollBar>
 
@@ -28,7 +29,7 @@ using namespace BlueGoose;
 namespace {
 void cover(QPainter& p, QRect box, const QPixmap& image)
 {
-    if (image.isNull()) return;
+    if (image.isNull() || box.isEmpty()) return;
     auto size = image.size().scaled(box.size(), Qt::KeepAspectRatioByExpanding);
     QRectF source((size.width() - box.width()) / 2., (size.height() - box.height()) / 2., box.width(), box.height());
     const qreal scale = qreal(image.width()) / size.width();
@@ -40,10 +41,33 @@ QString logoPath(const Pack& pack)
     return QDir(APPLICATION->dataRoot()).filePath("pack-logos/" + pack.id + ".png");
 }
 
+QImage readLogo(const QString& path)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    // The logo occupies at most 440 x 155 logical pixels. Keep enough for 3x displays.
+    const QSize bounds(1320, 465);
+    const auto size = reader.size();
+    if (size.isEmpty()) return {};
+    if (size.width() > bounds.width() || size.height() > bounds.height())
+        reader.setScaledSize(size.scaled(bounds, Qt::KeepAspectRatio).expandedTo(QSize(1, 1)));
+    return reader.read();
+}
+
 QPixmap packLogo(const Pack& pack)
 {
-    QPixmap logo(logoPath(pack));
-    if (logo.isNull()) logo.load(":/bluegoose/logos/" + pack.id + ".png");
+    // Read custom files directly so a same-second replacement cannot hit Qt's file cache.
+    const auto file = logoPath(pack);
+    if (QFile::exists(file)) {
+        const auto custom = readLogo(file);
+        if (!custom.isNull()) return QPixmap::fromImage(custom);
+    }
+    QPixmap logo;
+    const auto resource = ":/bluegoose/logos/" + pack.id + ".png";
+    if (!QPixmapCache::find(resource, &logo)) {
+        logo = QPixmap::fromImage(readLogo(resource));
+        QPixmapCache::insert(resource, logo);
+    }
     return logo;
 }
 
@@ -62,9 +86,7 @@ void logoMenu(QWidget* parent, const Pack& pack, const QPoint& position, const s
         const auto file = QFileDialog::getOpenFileName(parent, QObject::tr("Choose a pack logo"), {},
                                                        QObject::tr("Images (*.png *.jpg *.jpeg *.webp *.bmp)"));
         if (file.isEmpty()) return;
-        QImageReader reader(file);
-        reader.setAutoTransform(true);
-        const auto image = reader.read();
+        const auto image = readLogo(file);
         if (image.isNull()) {
             QMessageBox::warning(parent, QObject::tr("Pack logo"), QObject::tr("Could not read that image."));
             return;
@@ -82,12 +104,18 @@ void logoMenu(QWidget* parent, const Pack& pack, const QPoint& position, const s
 
 class Logo final : public QWidget {
 public:
-    explicit Logo(const Pack& pack) : m_pack(pack), m_image(packLogo(pack)) {
+    explicit Logo(const Pack& pack) {
         setMinimumHeight(125);
         setMaximumHeight(155);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        setAccessibleName(pack.title + QObject::tr(" logo"));
         setToolTip(QObject::tr("Right-click to change the pack logo"));
+        setPack(pack);
+    }
+    void setPack(const Pack& pack) {
+        m_pack = pack;
+        m_image = packLogo(pack);
+        setAccessibleName(pack.title + QObject::tr(" logo"));
+        update();
     }
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -108,6 +136,10 @@ private:
 class Landscape final : public QWidget {
 public:
     explicit Landscape(const Pack& pack) : m_image(pack.image()) {}
+    void setPack(const Pack& pack) {
+        m_image.load(pack.image());
+        update();
+    }
 protected:
     void paintEvent(QPaintEvent*) override
     {
@@ -131,10 +163,14 @@ private:
 class PackRow final : public QAbstractButton {
 public:
     explicit PackRow(const Pack& pack) : m_pack(pack) {
-        QImageReader reader(pack.image());
-        const auto originalSize = reader.size();
-        if (originalSize.isValid()) reader.setScaledSize(originalSize.scaled(184, 110, Qt::KeepAspectRatioByExpanding));
-        m_image = QPixmap::fromImageReader(&reader);
+        const auto key = pack.image() + "#thumb";
+        if (!QPixmapCache::find(key, &m_image)) {
+            QImageReader reader(pack.image());
+            const auto originalSize = reader.size();
+            if (originalSize.isValid()) reader.setScaledSize(originalSize.scaled(184, 112, Qt::KeepAspectRatioByExpanding));
+            m_image = QPixmap::fromImageReader(&reader);
+            QPixmapCache::insert(key, m_image);
+        }
         setText(pack.title);
         setAccessibleDescription(pack.genre);
         setFocusPolicy(Qt::StrongFocus);
@@ -230,7 +266,6 @@ PackHome::PackHome(QWidget* parent) : QWidget(parent)
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_scroll->setWidgetResizable(true);
     layout->addWidget(m_scroll);
-    showLibrary();
 }
 
 void PackHome::showLibrary() { render(false); }
@@ -255,12 +290,14 @@ void PackHome::render(bool detail)
     auto* overlay = new QVBoxLayout(hero);
     overlay->setContentsMargins(24, 18, 24, 18);
     overlay->addStretch();
-    overlay->addWidget(label(pack.genre.toUpper(), "color: #cff5ff; font-size: 12px; font-weight: bold;"));
+    auto* genre = label(pack.genre.toUpper(), "color: #cff5ff; font-size: 12px; font-weight: bold;");
+    overlay->addWidget(genre);
     auto* packLogoWidget = new Logo(pack);
     overlay->addWidget(packLogoWidget);
     hero->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(hero, &QWidget::customContextMenuRequested, hero, [this, hero, pack, detail](const QPoint& pos) {
-        logoMenu(hero, pack, hero->mapToGlobal(pos), [this, detail] { render(detail); });
+    connect(hero, &QWidget::customContextMenuRequested, hero, [this, hero, packLogoWidget](const QPoint& pos) {
+        const auto& featured = packs().at(m_index);
+        logoMenu(hero, featured, hero->mapToGlobal(pos), [&] { packLogoWidget->setPack(featured); });
     });
     if (!detail) {
         auto* controls = new QHBoxLayout;
@@ -272,10 +309,13 @@ void PackHome::render(bool detail)
             auto* arrow = button(direction < 0 ? "←" : "→");
             arrow->setAccessibleName(direction < 0 ? tr("Previous featured pack") : tr("Next featured pack"));
             controls->addWidget(arrow);
-            connect(arrow, &QPushButton::clicked, this, [this, direction] {
+            connect(arrow, &QPushButton::clicked, hero, [this, direction, hero, genre, packLogoWidget] {
                 int count = static_cast<int>(packs().size());
                 m_index = (m_index + direction + count) % count;
-                render(false);
+                const auto& featured = packs().at(m_index);
+                hero->setPack(featured);
+                genre->setText(featured.genre.toUpper());
+                packLogoWidget->setPack(featured);
             });
         }
         overlay->addLayout(controls);
@@ -284,7 +324,7 @@ void PackHome::render(bool detail)
     if (detail) {
         layout->addSpacing(4);
         layout->addWidget(label(pack.description, "color: #e8f7ff; font-size: 17px;"));
-        auto* status = label(tr("Checking server release…"), "color: #afd0e0; font-size: 14px;");
+        auto* status = label({}, "color: #afd0e0; font-size: 14px;");
         layout->addWidget(status);
         auto* actions = new QHBoxLayout;
         auto* play = button(tr("Update and play"), true);
@@ -300,21 +340,32 @@ void PackHome::render(bool detail)
         connect(mods, &QPushButton::clicked, body, [pack] {
             if (auto* instance = installed(pack)) APPLICATION->showInstanceWindow(instance, "mods");
         });
-        connect(refresh, &QPushButton::clicked, this, [this] { render(true); });
-        fetchRelease(pack.id, body, [this, pack, play, mods, status, body](Release release, QString error) {
-            if (!error.isEmpty()) { status->setText(error); return; }
-            status->setText(tr("Server release  ·  %1").arg(release.version.isEmpty() ? release.manifest.path().section('/', 3, 3).left(8) : release.version));
-            play->setEnabled(true);
-            connect(play, &QPushButton::clicked, body, [this, pack, release, mods] {
-                QString failure;
-                if (auto* instance = ensureInstance(pack, release, failure)) {
-                    mods->setEnabled(true);
-                    if (!instance->isRunning()) APPLICATION->launch(instance);
-                } else {
-                    QMessageBox::warning(this, tr("Install pack"), failure);
-                }
-            });
+        auto selected = std::make_shared<Release>();
+        connect(play, &QPushButton::clicked, body, [this, pack, selected, mods, status] {
+            QString failure;
+            if (auto* instance = ensureInstance(pack, *selected, failure)) {
+                mods->setEnabled(true);
+                if (!APPLICATION->launch(instance))
+                    status->setText(tr("Unable to start this instance. Check the Prism library for details."));
+            } else {
+                QMessageBox::warning(this, tr("Install pack"), failure);
+            }
         });
+        auto check = [pack, play, refresh, status, body, selected] {
+            refresh->setEnabled(false);
+            play->setEnabled(false);
+            status->setText(tr("Checking server release…"));
+            fetchRelease(pack.id, body, [play, refresh, status, selected](Release release, QString error) {
+                refresh->setEnabled(true);
+                if (!error.isEmpty()) { status->setText(error); return; }
+                const auto revision = release.version.isEmpty() ? release.manifest.path().section('/', 3, 3).left(8) : release.version;
+                status->setText(tr("Server release  ·  %1").arg(revision));
+                *selected = std::move(release);
+                play->setEnabled(true);
+            });
+        };
+        connect(refresh, &QPushButton::clicked, body, check);
+        check();
     } else {
         layout->addSpacing(5);
         layout->addWidget(label(tr("Official packs"), "color: #e6f6ff; font-size: 20px; font-weight: bold;"));
@@ -322,8 +373,10 @@ void PackHome::render(bool detail)
             auto* row = new PackRow(packs()[i]);
             layout->addWidget(row);
             row->setContextMenuPolicy(Qt::CustomContextMenu);
-            connect(row, &QWidget::customContextMenuRequested, row, [this, row, i](const QPoint& pos) {
-                logoMenu(row, packs().at(i), row->mapToGlobal(pos), [this] { render(false); });
+            connect(row, &QWidget::customContextMenuRequested, row, [this, row, i, packLogoWidget](const QPoint& pos) {
+                logoMenu(row, packs().at(i), row->mapToGlobal(pos), [this, i, packLogoWidget] {
+                    if (m_index == i) packLogoWidget->setPack(packs().at(i));
+                });
             });
             connect(row, &QAbstractButton::clicked, this, [this, i] { m_index = i; render(true); });
         }
