@@ -25,7 +25,11 @@ def main():
     installed = {line[5:] for line in status.read_text(encoding="utf-8").splitlines() if line.startswith("Abi: ")}
     before = set(snapshot.read_text().splitlines())
     current = installed.intersection(archives)
-    print(f"vcpkg archives: {len(before & current)} reusable, {len(current - before)} new, {len(installed)} required")
+    stats = f"vcpkg archives: {len(before & current)} reusable, {len(current - before)} new, {len(installed)} required"
+    print(stats)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as report:
+            print(f"**{os.environ['RUNNER_OS']} ({os.environ['RUNNER_ARCH']})** · {stats}", file=report)
     if not current or current == before:
         return
     for key in archives.keys() - current:

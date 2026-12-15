@@ -10,6 +10,10 @@ Clone with `git clone --recurse-submodules`. Build prerequisites and platform in
 
 The private repository's **Build** workflow builds and tests Linux x86-64, Windows x64 and universal macOS (Intel and Apple Silicon), then packages the results as workflow artifacts. Dispatch with build type Release. Temporary workflow artifacts expire after seven days. Attach the exact installers to a GitHub Release before expiry for long-term testing. macOS previews support private in-app launcher updates. Pack updates run independently.
 
+For a quick check, select one platform and enable **skip-packaging** to run the normal build and tests without producing installers or uploading artifacts. Leave it unchecked for tester builds. Keep **macos-26** for the Apple Silicon host. Both Mac hosts build the same universal package.
+
+The job summary shows how many vcpkg archives were reusable. New toolchains and dependency updates can require a cold build. Linux also reports compiler cache statistics in **Show compiler cache usage**. Qt caches and dependency archives are separate from the launcher binaries.
+
 ### Preview releases
 
 Publish each tester build on the private GitHub Releases page as a tagged prerelease, even when a feature is pending or uses a placeholder. Include the changelog, attach the installers available for that version, and list any missing packages or placeholder features in the release notes.

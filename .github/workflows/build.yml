@@ -1,7 +1,7 @@
 name: Build
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.macos-runner || 'macos-26' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.macos-runner || 'macos-26' }}-${{ inputs.build-type || 'Debug' }}-${{ inputs.skip-packaging || false }}-${{ inputs.preview-version }}
   cancel-in-progress: true
 
 on:
@@ -29,13 +29,18 @@ on:
         default: all
       build-type:
         description: Type of build (Debug or Release)
-        type: string
+        type: choice
+        options: [Debug, Release]
         default: Debug
       macos-runner:
-        description: Runner for the universal macOS package
+        description: Universal Mac build host (macos-26 recommended for both Intel and Apple Silicon)
         type: choice
         options: [macos-26, macos-26-intel, xcode-27]
         default: macos-26
+      skip-packaging:
+        description: Build and test only (skip installers, signing and uploads)
+        type: boolean
+        default: false
       preview-version:
         description: Blue Goose version shown by the macOS preview (for example, 0.1.3)
         type: string
@@ -52,8 +57,6 @@ jobs:
       contents: read
       # Required for Azure Trusted Signing
       id-token: write
-      # Required for vcpkg binary cache
-      packages: write
 
     strategy:
       fail-fast: false
@@ -103,14 +106,13 @@ jobs:
 
       # GitHub cache entries are immutable. Restore the newest matching set and
       # only save a new generation when vcpkg actually changed the archives.
+      # Debug and Release can share a triplet. vcpkg checks each package ABI.
       - name: Select dependency cache
         id: dependencies
-        if: runner.os == 'macOS' || env.BUILD_TYPE == 'Release'
         run: |
-          echo "prefix=vcpkg-v2-$RUNNER_OS-$RUNNER_ARCH-$VCPKG_TRIPLET-$BUILD_TYPE-" >> "$GITHUB_OUTPUT"
+          echo "prefix=vcpkg-v2-$RUNNER_OS-$RUNNER_ARCH-$VCPKG_TRIPLET-" >> "$GITHUB_OUTPUT"
 
       - name: Restore dependency archives
-        if: steps.dependencies.outputs.prefix != ''
         continue-on-error: true
         uses: actions/cache/restore@v5
         with:
@@ -119,7 +121,6 @@ jobs:
           restore-keys: ${{ steps.dependencies.outputs.prefix }}
 
       - name: Set up vcpkg binary cache
-        if: steps.dependencies.outputs.prefix != ''
         continue-on-error: true
         run: python .github/scripts/vcpkg-cache.py prepare
 
@@ -146,7 +147,6 @@ jobs:
 
       - name: Check for new dependency archives
         id: archives
-        if: steps.dependencies.outputs.prefix != ''
         continue-on-error: true
         run: python .github/scripts/vcpkg-cache.py check
 
@@ -164,6 +164,11 @@ jobs:
         run: |
           cmake --build --preset "$CMAKE_PRESET" --config "$BUILD_TYPE"
 
+      - name: Show compiler cache usage
+        if: always() && env.CMAKE_CXX_COMPILER_LAUNCHER == 'sccache'
+        continue-on-error: true
+        run: sccache --show-stats
+
       - name: Run tests
         env:
           MSYS2_PATH_TYPE: inherit
@@ -175,13 +180,14 @@ jobs:
       ##
 
       - name: Get short version
+        if: ${{ !inputs.skip-packaging }}
         id: short-version
         shell: bash
         run: |
           echo "version=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Package (Linux)
-        if: ${{ runner.os == 'Linux' }}
+        if: ${{ runner.os == 'Linux' && !inputs.skip-packaging }}
         uses: ./.github/actions/package/linux
         with:
           version: ${{ steps.short-version.outputs.version }}
@@ -193,7 +199,7 @@ jobs:
           gpg-private-key-id: ${{ secrets.GPG_PRIVATE_KEY_ID }}
 
       - name: Package (macOS)
-        if: ${{ runner.os == 'macOS' }}
+        if: ${{ runner.os == 'macOS' && !inputs.skip-packaging }}
         uses: ./.github/actions/package/macos
         with:
           version: ${{ steps.short-version.outputs.version }}
@@ -209,7 +215,7 @@ jobs:
           sparkle-ed25519-key: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SPARKLE_ED25519_KEY || '' }}
 
       - name: Package (Windows)
-        if: ${{ runner.os == 'Windows' }}
+        if: ${{ runner.os == 'Windows' && !inputs.skip-packaging }}
         uses: ./.github/actions/package/windows
         env:
           CI_HAS_ACCESS_TO_AZURE: ${{ vars.CI_HAS_ACCESS_TO_AZURE || '' }}
