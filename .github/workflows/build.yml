@@ -101,26 +101,27 @@ jobs:
       # BUILD
       ##
 
-      # Dependency archives are reusable across launcher commits with the same toolchain.
-      - name: Set up macOS dependency cache
-        if: runner.os == 'macOS'
-        id: macos-cache
-        env:
-          VCPKG_INPUTS: ${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}
+      # GitHub cache entries are immutable. Restore the newest matching set and
+      # only save a new generation when vcpkg actually changed the archives.
+      - name: Select dependency cache
+        id: dependencies
+        if: runner.os == 'macOS' || env.BUILD_TYPE == 'Release'
         run: |
-          archives="$RUNNER_TEMP/vcpkg-archives"
-          mkdir -p "$archives"
-          echo "VCPKG_BINARY_SOURCES=clear;files,$archives,readwrite" >> "$GITHUB_ENV"
-          toolchain=$( { git rev-parse HEAD:cmake/vcpkg; xcodebuild -version; xcrun --sdk macosx --show-sdk-version; } | shasum -a 256 | cut -d ' ' -f 1)
-          echo "key=vcpkg-macos-v1-$RUNNER_ARCH-$toolchain-$MACOSX_DEPLOYMENT_TARGET-$VCPKG_INPUTS" >> "$GITHUB_OUTPUT"
+          echo "prefix=vcpkg-v2-$RUNNER_OS-$RUNNER_ARCH-$VCPKG_TRIPLET-$BUILD_TYPE-" >> "$GITHUB_OUTPUT"
 
-      - name: Restore macOS dependency archives
-        if: runner.os == 'macOS'
-        id: restore-macos-dependencies
+      - name: Restore dependency archives
+        if: steps.dependencies.outputs.prefix != ''
+        continue-on-error: true
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/vcpkg-archives
-          key: ${{ steps.macos-cache.outputs.key }}
+          key: ${{ steps.dependencies.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.dependencies.outputs.prefix }}
+
+      - name: Set up vcpkg binary cache
+        if: steps.dependencies.outputs.prefix != ''
+        continue-on-error: true
+        run: python .github/scripts/vcpkg-cache.py prepare
 
       - name: Configure project
         env:
@@ -143,12 +144,19 @@ jobs:
           fi
           cmake --preset "$CMAKE_PRESET" -DENABLE_LTO=OFF -D VCPKG_HOST_TRIPLET="$VCPKG_TRIPLET" -D VCPKG_TARGET_TRIPLET="$VCPKG_TRIPLET" "${updater_options[@]}"
 
-      - name: Save macOS dependency archives
-        if: runner.os == 'macOS' && steps.restore-macos-dependencies.outputs.cache-hit != 'true'
+      - name: Check for new dependency archives
+        id: archives
+        if: steps.dependencies.outputs.prefix != ''
+        continue-on-error: true
+        run: python .github/scripts/vcpkg-cache.py check
+
+      - name: Save updated dependency archives
+        if: steps.archives.outputs.refresh == 'true'
+        continue-on-error: true
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/vcpkg-archives
-          key: ${{ steps.macos-cache.outputs.key }}
+          key: ${{ steps.dependencies.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run build
         env:
