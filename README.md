@@ -1,10 +1,28 @@
 # Blue Goose Launcher
 
-A native C++/Qt Minecraft launcher for the four Blue Goose packs. The home screen opens a featured carousel and the pack library. Each entry has its own landscape, detail page and server release status. The images are original concept art. Replace the JPEGs in `launcher/bluegoose/art` with in-game screenshots whenever the packs are ready.
+Blue Goose is an independent, native C++/Qt fork of [Prism Launcher](https://prismlauncher.org/) for players who build and share custom Minecraft Java Edition modpacks. Each pack gets a cover, a logo and a page of its own. The goal is to let a server owner send friends one collection file, then use packwiz to keep each installation on the release the server runs.
 
-**Prism library** opens the full instance manager. Use **Blue Goose home** on the toolbar or View menu to return. Installed official instances live in **TBG Packs**. Right-click a pack in the list, its featured artwork, or its logo to choose a custom logo or restore the default. Custom logos are saved in the launcher data folder and remain separate from the background artwork. Personal instances use Prism's normal launch path. **Accounts**, **Settings**, **Edit instance** and **Manage mods** use the original Prism dialogs. Choose **Blue Goose · Night**, **Blue Goose · Day** or **System** in the widget theme selector. The blue themes use Qt Fusion controls on all platforms.
+[0.1.5 private preview](https://github.com/The-Blue-Goose/blue-goose-launcher/releases/tag/v0.1.5-preview) · [0.2.0 design](docs/0.2.0.md) · [Milestone and tasks](https://github.com/The-Blue-Goose/blue-goose-launcher/milestone/1) · [Self-host the website](website/README.md)
 
-## Building and accounts
+![Preview of the Blue Goose pack library with four example packs](website/dist/assets/launcher.webp)
+
+## What you can try in 0.1.5
+
+- Browse four illustrated **placeholders** on the home carousel. Right-click a pack or its artwork to change or restore its logo. The cover and Prism icon remain separate. The packs await their first published manifests.
+- Open **Prism library** for personal instances, settings, accounts and mod management. Return with **Blue Goose home**. Choose **Blue Goose · Night**, **Blue Goose · Day** or **System**. This fork includes a native macOS fix for missing checkboxes in lists such as Mods.
+- The built-in **TBG Packs** path checks a GitHub release pointer and uses packwiz before launch. See [publishing a pack](#publishing-a-pack). Ordinary personal instances keep Prism’s launch path.
+
+**Sign-in status.** Each player needs a Microsoft account with access to Minecraft Java Edition for authenticated play. Microsoft browser redirects have been tested. Minecraft Services returned HTTP 403 at token exchange. Game authentication, multiplayer and complete provider downloads still need verification. Keep server authentication enabled.
+
+## Proposed for 0.2.0
+
+Import a shared JSON collection or a single packwiz manifest. Keep personal additions alongside subscriptions. Customize backgrounds and logos independently, use permitted provider art when available and follow a server’s tested release. Only distribute files you own or have permission to share. The [sample collection](website/dist/blue-goose.example.json) references four pairs of local assets. Its null sources intentionally disable installation. The import format and UI are proposals.
+
+## Developer guide
+
+Keep the [design](docs/0.2.0.md), milestone, release notes and [website status](website/README.md) in sync when capabilities ship. The current catalog is in [OfficialPack.cpp](launcher/bluegoose/OfficialPack.cpp), the home screen in [PackHome.cpp](launcher/bluegoose/PackHome.cpp) and the embedded artwork in [packart.qrc](launcher/bluegoose/packart.qrc).
+
+### Building and accounts
 
 Clone with `git clone --recurse-submodules`. Build prerequisites and platform instructions are in [the Prism development wiki](https://prismlauncher.org/wiki/development/build-instructions/). This fork starts from upstream tag `12.0.0`, commit `9e44e925e7c8b16e2935de3e6878483afef8b032`, including its prerelease history. The 12.x maintenance branch is merged through [9119acc19](https://github.com/PrismLauncher/PrismLauncher/commit/9119acc1953716e4434e34e22bcb9f4a8d8d15e4). Additional upstream fixes cover package paths, backup filenames, duplicate resources and plain-text notes.
 
@@ -28,11 +46,11 @@ Register the fork's Microsoft application for Minecraft sign-in and obtain its C
 
 ## Publishing a pack
 
-The default distribution origin is a **separate, anonymously readable** GitHub repository named `The-Blue-Goose/blue-goose-packs`. The launcher source stays private. No distribution repository or pack content is created by this fork. Until a pack is published its detail page shows that it is awaiting a server release. Clients do not need GitHub credentials for pack updates.
+In 0.1.5 the default distribution origin is a **separate, anonymously readable** GitHub repository named `The-Blue-Goose/blue-goose-packs`. The launcher source stays private. No distribution repository or pack content is created by this fork. Until a pack is published its detail page shows that it is awaiting a server release. Clients do not need GitHub credentials for pack updates.
 
 | Pack | Directory and channel ID |
 | --- | --- |
-| Create: Keep creating | keep-creating |
+| Create: Keep Creating | keep-creating |
 | Cobblemon Refined | cobblemon-refined |
 | Create: Cobblemon | create-cobblemon |
 | Vanilla with Sprinkles | vanilla-with-sprinkles |

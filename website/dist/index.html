@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#091728" />
+        <meta
+            name="description"
+            content="Explore Blue Goose Launcher, an independent Prism Launcher fork for custom Minecraft Java Edition modpacks. See the private preview, Microsoft sign-in status and packwiz collection proposal."
+        />
+        <title>Blue Goose Launcher · A home for custom modpacks</title>
+        <link rel="icon" href="assets/goose.png" />
+        <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="stylesheet" href="style.css" />
+        <script defer src="site.js"></script>
+    </head>
+    <body id="top">
+        <a class="skip" href="#main">Skip to content</a>
+        <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <symbol id="arrow" viewBox="0 0 24 24">
+                <path d="M2 10.5h14v-2h-3v-3h-2v-2h4v3h3v3h3v5h-3v3h-3v3h-4v-2h2v-3h3v-2H2z" />
+            </symbol>
+            <symbol id="out" viewBox="0 0 24 24">
+                <path d="M5 19 19 5M6 5h13v13" fill="none" stroke="currentColor" stroke-width="2.4" />
+            </symbol>
+            <symbol id="star" viewBox="0 0 16 16">
+                <path d="M7 0h2v4h2v2h2v1h3v2h-3v1h-2v2H9v4H7v-4H5v-2H3V9H0V7h3V6h2V4h2z" />
+            </symbol>
+            <symbol id="stack" viewBox="0 0 24 24">
+                <path
+                    d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                />
+            </symbol>
+            <symbol id="download" viewBox="0 0 24 24">
+                <path
+                    d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                />
+            </symbol>
+        </svg>
+        <header>
+            <div class="wrap nav">
+                <a class="brand" href="#top"
+                    ><img width="40" height="40" src="assets/goose.png" alt="" />Blue Goose<span>Launcher</span></a
+                >
+                <nav aria-label="Main navigation">
+                    <a href="#gallery">Packs</a>
+                    <a href="#launcher">Launcher</a>
+                    <a href="#roadmap">Roadmap</a>
+                    <a href="#signin">Sign-in</a>
+                    <a href="#faq">FAQ</a>
+                </nav>
+                <a
+                    class="github"
+                    title="Private repository · Access required"
+                    aria-label="GitHub, private repository"
+                    href="https://github.com/The-Blue-Goose/blue-goose-launcher"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                            d="M12 .5A11.8 11.8 0 0 0 8.3 23.6c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.3.8-1.6-2.7-.3-5.4-1.3-5.4-5.9 0-1.3.4-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.4 3.3 1.2a11 11 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.4 5.9.4.4.8 1.1.8 2.2V23c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5z"
+                        />
+                    </svg>
+                    GitHub
+                    <svg class="small" viewBox="0 0 20 20" aria-hidden="true">
+                        <path
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            d="M4 8h12v9H4zM6.5 8V6a3.5 3.5 0 0 1 7 0v2"
+                        />
+                    </svg>
+                </a>
+            </div>
+        </header>
+        <main id="main">
+            <section class="showcase" aria-label="Blue Goose Launcher and sample pack gallery">
+                <div class="hero">
+                    <div class="scene" aria-hidden="true">
+                        <img id="landscape" src="assets/create-cobblemon.webp" fetchpriority="high" alt="" />
+                    </div>
+                    <div class="wrap intro">
+                        <p class="label version"><span></span>Private preview <b>0.1.5</b></p>
+                        <h1><img src="assets/title.svg" width="760" height="270" alt="Blue Goose Launcher" /></h1>
+                        <p class="lede">
+                            A home for custom Minecraft modpacks. Built on Prism Launcher for macOS, Windows and
+                            Linux.
+                        </p>
+                        <div class="actions">
+                            <a class="button" href="#launcher"
+                                >Explore the launcher
+                                <svg class="down" aria-hidden="true"><use href="#arrow" /></svg
+                            ></a>
+                            <a class="textlink" href="#roadmap"
+                                >0.2.0 roadmap <svg aria-hidden="true"><use href="#arrow" /></svg
+                            ></a>
+                        </div>
+                        <p class="caption" aria-live="polite" aria-atomic="true">
+                            <svg aria-hidden="true"><use href="#star" /></svg
+                            ><span id="current">Create: Cobblemon</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="wrap gallery" id="gallery">
+                    <div class="bar">
+                        <h2>
+                            <svg aria-hidden="true"><use href="#stack" /></svg>Sample packs
+                        </h2>
+                        <div class="controls">
+                            <span id="count">01 / 04</span>
+                            <button type="button" aria-label="Previous pack" id="previous">
+                                <svg class="left" aria-hidden="true"><use href="#arrow" /></svg>
+                            </button>
+                            <button type="button" aria-label="Next pack" id="next">
+                                <svg aria-hidden="true"><use href="#arrow" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="covers" role="group" aria-label="Choose a pack to preview its cover">
+                        <button type="button" aria-pressed="true">
+                            <img class="art" src="assets/create-cobblemon.webp" alt="" />
+                            <img class="logo" src="assets/create-cobblemon-logo.webp" alt="Create: Cobblemon" />
+                        </button>
+                        <button type="button" aria-pressed="false">
+                            <img class="art" src="assets/keep-creating.webp" alt="" />
+                            <img
+                                class="logo gear"
+                                src="assets/keep-creating-logo.webp"
+                                alt="Create: Keep Creating"
+                            />
+                        </button>
+                        <button type="button" aria-pressed="false">
+                            <img class="art" src="assets/cobblemon-refined.webp" alt="" />
+                            <img class="logo" src="assets/cobblemon-refined-logo.webp" alt="Cobblemon Refined" />
+                        </button>
+                        <button type="button" aria-pressed="false">
+                            <img class="art" src="assets/vanilla-with-sprinkles.webp" alt="" />
+                            <img
+                                class="logo"
+                                src="assets/vanilla-with-sprinkles-logo.webp"
+                                alt="Vanilla with Sprinkles"
+                            />
+                        </button>
+                    </div>
+                    <noscript
+                        >The four covers are concept art. Enable JavaScript to change the featured scene.</noscript
+                    >
+                </div>
+            </section>
+            <section id="launcher" class="band">
+                <div class="wrap feature">
+                    <div>
+                        <p class="label">
+                            <svg aria-hidden="true"><use href="#star" /></svg>Inside the preview
+                        </p>
+                        <h2>Pick a world <br />by its <em>cover.</em></h2>
+                        <p>
+                            The train station means Create: Cobblemon. The birch grove means a quiet night building
+                            cabins. Each pack has its own artwork, logo and page.
+                        </p>
+                        <h3>Make it yours</h3>
+                        <p>
+                            Right-click a pack to swap its logo. Switch between Blue Goose Day, Night and your
+                            system theme.
+                        </p>
+                        <h3>Keep the tools you know</h3>
+                        <p>
+                            Open the Prism library for personal instances, mods and accounts. On macOS, we fixed
+                            disappearing checkboxes in lists like the Mods editor.
+                        </p>
+                        <a class="inline" href="#signin"
+                            >Check sign-in and build status <svg aria-hidden="true"><use href="#arrow" /></svg
+                        ></a>
+                    </div>
+                    <figure>
+                        <a href="assets/launcher.webp" aria-label="View full launcher screenshot"
+                            ><img
+                                src="assets/launcher.webp"
+                                alt="Blue Goose’s native home screen showing the factory cover above the four sample packs and a Prism library button"
+                                width="800"
+                                height="776"
+                                loading="lazy"
+                        /></a>
+                        <figcaption>Native C++ / Qt launcher · Night theme</figcaption>
+                    </figure>
+                </div>
+            </section>
+            <section id="roadmap" class="wrap roadmap">
+                <p class="label">
+                    <svg aria-hidden="true"><use href="#star" /></svg>0.2.0 roadmap · Proposed
+                </p>
+                <h2>One file for your <em>whole crew.</em></h2>
+                <p class="summary">
+                    We’re planning a way to share a collection once and keep playing the same release as your
+                    server. These features are still in design.
+                </p>
+                <div class="plan">
+                    <ol>
+                        <li>
+                            <h3>Share a collection</h3>
+                            <p>
+                                Send friends a JSON file or link, or add one pack with a packwiz manifest. Host the
+                                pack on GitHub Pages or your own HTTPS server.
+                            </p>
+                        </li>
+                        <li>
+                            <h3>Give each pack a look</h3>
+                            <p>
+                                Set a cover and logo independently. Use available art from a linked provider, or
+                                pick your own. Personal packs and overrides stay put when the collection changes.
+                            </p>
+                        </li>
+                        <li>
+                            <h3>Patch the server first</h3>
+                            <p>
+                                Test and deploy a release, then point players to that version. The launcher would
+                                check it before play and stop if a required update fails.
+                            </p>
+                        </li>
+                    </ol>
+                    <aside class="sample">
+                        <div class="file"><span aria-hidden="true">{ }</span>blue-goose.example.json</div>
+                        <h3>Look inside the sample</h3>
+                        <p>
+                            Four entries, four covers and four logos. The sources are blank so the sample can’t
+                            install anything. The current launcher can’t import this file yet.
+                        </p>
+                        <a class="button" href="blue-goose-sample.zip" download
+                            ><svg aria-hidden="true"><use href="#download" /></svg>Download sample ZIP</a
+                        >
+                        <a class="inline" href="blue-goose.example.json"
+                            >View JSON <svg class="small" aria-hidden="true"><use href="#out" /></svg
+                        ></a>
+                    </aside>
+                </div>
+            </section>
+            <section class="band" id="signin">
+                <div class="wrap status">
+                    <div>
+                        <p class="label">
+                            <svg aria-hidden="true"><use href="#star" /></svg>Private preview · 0.1.5
+                        </p>
+                        <h2>Accounts &amp; access</h2>
+                        <p>
+                            Blue Goose is an independent launcher for a small group of friends who play Minecraft
+                            Java Edition. The desktop app opens Microsoft’s sign-in page in your browser. This
+                            website never asks for your password.
+                        </p>
+                        <p>
+                            Players need a Microsoft account with access to the game. The launcher requests
+                            Minecraft Services access to check game ownership, load the player’s profile and join
+                            online-mode servers. A pack file cannot grant game access.
+                        </p>
+                    </div>
+                    <div class="notes">
+                        <h3>Where sign-in stands</h3>
+                        <p>
+                            Microsoft’s browser redirects work in testing. Minecraft Services returned HTTP 403
+                            during sign-in. Game access and multiplayer through Blue Goose remain unverified.
+                        </p>
+                        <h3>For invited testers</h3>
+                        <p>
+                            macOS (Intel and Apple Silicon), Windows x64 and Linux x86-64. The Mac build is ad-hoc
+                            signed and unnotarized. The Windows installer is unsigned.
+                        </p>
+                        <a
+                            class="inline"
+                            href="https://github.com/The-Blue-Goose/blue-goose-launcher/releases/tag/v0.1.5-preview"
+                            >Private GitHub release <svg class="small" aria-hidden="true"><use href="#out" /></svg
+                        ></a>
+                    </div>
+                </div>
+            </section>
+            <section class="wrap faq" id="faq">
+                <h2>Questions</h2>
+                <div>
+                    <details>
+                        <summary>Can I play the four packs today?</summary>
+                        <p>
+                            The gallery shows placeholder artwork. The built-in entries are waiting for their first
+                            server releases. In the preview, the launcher checks a GitHub release pointer and uses
+                            <a href="https://packwiz.infra.link/tutorials/installing/packwiz-installer/"
+                                >packwiz</a
+                            >
+                            to update a managed pack before play. General collection imports are proposed for
+                            0.2.0.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Can I use mods I made myself?</summary>
+                        <p>
+                            The proposed format lets you point to a packwiz project with your own mods and configs,
+                            including ones you haven’t listed on a public platform. Only share files you have
+                            permission to distribute. Use authorized sources for other creators’ mods and respect
+                            manual downloads.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>What about Modrinth, CurseForge, FTB or Dropbox?</summary>
+                        <p>
+                            Prism’s import tools remain available. We plan to use provider imagery where available
+                            and permitted. A direct Dropbox file link might work for a collection or cover, pending
+                            testing. The pack itself needs a host that serves its manifest, index and files
+                            together.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Does Blue Goose run my server?</summary>
+                        <p>
+                            You run the server. The proposed collection lets players follow the revision you
+                            publish after testing a server update. It won’t give anyone remote access to your
+                            server.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Why does GitHub show a 404?</summary>
+                        <p>
+                            The repository and preview builds are private. Invited testers must sign in to GitHub
+                            with an account that has access. Anyone can read the roadmap and inspect the sample on
+                            this page.
+                        </p>
+                    </details>
+                </div>
+            </section>
+        </main>
+        <footer>
+            <div class="wrap">
+                <a class="brand" href="#top"
+                    ><img width="34" height="34" src="assets/goose.png" alt="" />Blue Goose<span>Launcher</span></a
+                >
+                <p>
+                    An independent fork of <a href="https://prismlauncher.org/">Prism Launcher</a>. No affiliation
+                    with or endorsement by the Prism Launcher project.
+                </p>
+                <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+                <a href="assets/dm-sans-license.txt">DM Sans license</a> ·
+                <a href="https://github.com/The-Blue-Goose/blue-goose-launcher">GitHub (private)</a>
+            </div>
+        </footer>
+    </body>
+</html>

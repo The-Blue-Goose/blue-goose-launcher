@@ -1,0 +1,20 @@
+{
+  "version": "0.1.5-preview",
+  "access": "private",
+  "releaseNote": "Invited testers only. Minecraft Services sign-in is unresolved. Pack art is illustrative and the four sample packs have no published releases.",
+  "releaseUrl": "https://github.com/The-Blue-Goose/blue-goose-launcher/releases/tag/v0.1.5-preview",
+  "platforms": {
+    "macos": {
+      "details": "Intel and Apple Silicon, ad-hoc signed, not notarized",
+      "url": "https://github.com/The-Blue-Goose/blue-goose-launcher/releases/download/v0.1.5-preview/BlueGooseLauncher-macOS-universal.dmg"
+    },
+    "windows": {
+      "details": "x64 installer, unsigned",
+      "url": "https://github.com/The-Blue-Goose/blue-goose-launcher/releases/download/v0.1.5-preview/BlueGooseLauncher-Windows-x64-Setup.exe"
+    },
+    "linux": {
+      "details": "x86-64 AppImage",
+      "url": "https://github.com/The-Blue-Goose/blue-goose-launcher/releases/download/v0.1.5-preview/BlueGooseLauncher-Linux-x86_64.AppImage"
+    }
+  }
+}

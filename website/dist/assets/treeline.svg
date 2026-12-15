@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 38" shape-rendering="crispEdges">
+  <defs>
+    <path id="pine" d="M5 0h2v3h1v2h1v2H8v2h2v2h1v2H9v2h2v2h1v2H7v4H5v-4H0v-2h1v-2h2v-2H1v-2h1V9h2V7H3V5h1V3h1Z"/>
+    <g id="grove">
+      <use xlink:href="#pine" x="0" y="8"/><use xlink:href="#pine" x="10" y="4"/>
+      <use xlink:href="#pine" x="19" y="9"/><use xlink:href="#pine" x="28" y="7"/>
+      <use xlink:href="#pine" x="37" y="0"/><use xlink:href="#pine" x="46" y="5"/>
+    </g>
+  </defs>
+  <g fill="#18334d">
+    <path d="M0 19h14v-3h16v-3h17v-3h9v3h8v3h6v4h9v3h15v2h27v3h14v2h37v-3h23v-2h14v-4h10v-3h10v-4h11v-2h8v-2h14v4h17v3h14v3h27v18H0z"/>
+    <use xlink:href="#grove" transform="translate(91 15) scale(.6)"/><use xlink:href="#grove" transform="translate(173 18) scale(.6)"/>
+  </g>
+  <g fill="#10263d">
+    <use xlink:href="#grove" x="1" y="5"/><use xlink:href="#grove" x="42" y="12"/>
+    <use xlink:href="#grove" x="200" y="9"/><use xlink:href="#grove" x="261" y="6"/>
+    <path d="M0 23h49v3h26v4h37v2h22v2h53v-3h24v-5h19v-3h22v-3h32v3h36v15H0Z"/>
+  </g>
+  <g fill="#071320">
+    <use xlink:href="#grove" x="3" y="13"/><use xlink:href="#grove" x="78" y="17"/>
+    <use xlink:href="#grove" x="230" y="10"/><use xlink:href="#grove" x="272" y="16"/>
+    <path d="M0 31h18v-3h18v2h19v-2h24v4h14v-2h12v3h20v2h32v1h46v-2h26v-2h16v-4h36v2h24v1h15v7H0Z"/>
+    <path d="M56 29v-8h-2v-2h3v-2h3v-2h3v-2h4v2h3v2h3v2h3v2h-2v8zM70 13h2v5h-2z"/>
+  </g>
+  <path fill="#ffcd72" d="M58 23h3v3h-3zM68 23h3v3h-3zM64 18h2v2h-2zM112 9h1v1h-1zM145 22h1v1h-1zM211 6h1v1h-1z"/>
+  <path fill="#87cde5" d="M160 11h4v1h-2v2h-1v4h2v1h4v-1h1v2h-2v1h-6v-1h-2v-2h-1v-4h1v-2h2zM185 15h1v1h-1zM138 5h1v1h-1z"/>
+</svg>

@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "the-blue-goose",
+  "name": "Blue Goose samples",
+  "packs": [
+    {
+      "id": "keep-creating",
+      "name": "Create: Keep Creating",
+      "background": "assets/keep-creating.webp",
+      "logo": "assets/keep-creating-logo.webp",
+      "source": null
+    },
+    {
+      "id": "cobblemon-refined",
+      "name": "Cobblemon Refined",
+      "background": "assets/cobblemon-refined.webp",
+      "logo": "assets/cobblemon-refined-logo.webp",
+      "source": null
+    },
+    {
+      "id": "create-cobblemon",
+      "name": "Create: Cobblemon",
+      "background": "assets/create-cobblemon.webp",
+      "logo": "assets/create-cobblemon-logo.webp",
+      "source": null
+    },
+    {
+      "id": "vanilla-with-sprinkles",
+      "name": "Vanilla with Sprinkles",
+      "background": "assets/vanilla-with-sprinkles.webp",
+      "logo": "assets/vanilla-with-sprinkles-logo.webp",
+      "source": null
+    }
+  ]
+}
