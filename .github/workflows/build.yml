@@ -1,8 +1,8 @@
 name: Build
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.macos-runner || 'macos-26' }}-${{ inputs.build-type || 'Debug' }}-${{ inputs.skip-packaging || false }}-${{ inputs.preview-version }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.macos-runner || 'macos-26' }}-${{ inputs.build-type || 'Debug' }}-${{ inputs.skip-packaging || false }}-${{ inputs.preview-version }}-${{ inputs.publish-preview || false }}
+  cancel-in-progress: ${{ !inputs.publish-preview }}
 
 on:
   merge_group:
@@ -44,6 +44,10 @@ on:
       preview-version:
         description: Blue Goose version shown by the macOS preview (for example, 0.1.3)
         type: string
+      publish-preview:
+        description: Publish a private preview from main after all Release packages pass
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -98,6 +102,12 @@ jobs:
           PREVIEW_VERSION: ${{ inputs.preview-version }}
           SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED25519_PUBLIC_KEY }}
         run: |
+          if [[ "${{ inputs.publish-preview }}" == true ]]; then
+            if [[ ! "$PREVIEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! -s ".github/release-notes/$PREVIEW_VERSION.md" ]]; then
+              echo "::error::Publishing needs a three-part preview version and matching release notes."
+              exit 1
+            fi
+          fi
           if [[ ! -s launcher/bluegoose/packwiz-installer.jar ]]; then
             echo "::error::The bundled packwiz installer is missing or empty."
             exit 1
@@ -248,3 +258,72 @@ jobs:
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+  publish:
+    name: Publish private preview
+    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish-preview &&
+      github.repository == 'The-Blue-Goose/blue-goose-launcher' && github.event.repository.private &&
+      github.ref == 'refs/heads/main' && inputs.platform == 'all' &&
+      inputs.build-type == 'Release' && !inputs.skip-packaging && inputs.preview-version != ''
+    runs-on: macos-26
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: blue-goose-preview-publish
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.preview-version }}
+      SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED25519_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verify release downloads and prepare Sparkle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/prepare-preview.py
+          url=$(sed -n 's/^    set(MACOSX_SPARKLE_DOWNLOAD_URL "\([^"]*\)".*/\1/p' CMakeLists.txt)
+          sha=$(sed -n 's/^    set(MACOSX_SPARKLE_SHA256 "\([^"]*\)".*/\1/p' CMakeLists.txt)
+          curl -fsSL --retry 3 "$url" -o "$RUNNER_TEMP/Sparkle.tar.xz"
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/Sparkle.tar.xz" | shasum -a 256 -c -
+          tar -xf "$RUNNER_TEMP/Sparkle.tar.xz" -C "$RUNNER_TEMP" ./bin/sign_update
+      - name: Check signing key against the previous feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SPARKLE_PRIVATE_KEY"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | "$RUNNER_TEMP/bin/sign_update" --ed-key-file - --verify updates/macos.xml
+      - name: Publish tested prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          cp ".github/release-notes/$VERSION.md" "$RUNNER_TEMP/notes.md"
+          printf '\n[Build and test results](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION-preview" "$RUNNER_TEMP"/preview-assets/* \
+            --target "$GITHUB_SHA" --prerelease --title "Blue Goose Launcher $VERSION Preview" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Sign the update feed against the published ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_KEY }}
+        run: |
+          python3 .github/scripts/make-macos-appcast.py "v$VERSION-preview" \
+            "$RUNNER_TEMP/preview-assets/BlueGooseLauncher-macOS-universal.zip" \
+            --repo "$GITHUB_REPOSITORY" --sign-tool "$RUNNER_TEMP/bin/sign_update"
+      - name: Publish the signed feed
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add updates/macos.xml
+          git commit -m "Update Mac preview feed for $VERSION"
+          git push origin HEAD:main

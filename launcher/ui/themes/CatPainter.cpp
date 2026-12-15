@@ -23,6 +23,13 @@
 
 CatPainter::CatPainter(const QString& path, QObject* parent) : QObject(parent)
 {
+    // The bundled drawing is static. Keep high-DPI detail without covering the library.
+    if (path == ":/backgrounds/goose") {
+        m_image.load(path);
+        m_image.setDevicePixelRatio(2.75);
+        return;
+    }
+
     // Attempt to load as a movie
     m_movie = new QMovie(path, QByteArray(), this);
     if (m_movie->isValid()) {
@@ -45,23 +52,23 @@ void CatPainter::paint(QPainter* painter, const QRect& viewport)
         frame = m_movie->currentPixmap();
     }
 
-    auto fit = APPLICATION->settings()->get("CatFit").toString();
-    painter->setOpacity(APPLICATION->settings()->get("CatOpacity").toFloat() / 100);
-    int widWidth = viewport.width();
-    int widHeight = viewport.height();
-    auto aspectMode = Qt::IgnoreAspectRatio;
-    if (fit == "fill") {
-        aspectMode = Qt::KeepAspectRatio;
-    } else if (fit == "fit") {
-        aspectMode = Qt::KeepAspectRatio;
-        if (frame.width() < widWidth)
-            widWidth = frame.width();
-        if (frame.height() < widHeight)
-            widHeight = frame.height();
+    if (frame.isNull() || viewport.isEmpty())
+        return;
+
+    const auto fit = APPLICATION->settings()->get("CatFit").toString();
+    QSize size = viewport.size();
+    if (fit == "fill" || fit == "fit") {
+        const QSize original = frame.deviceIndependentSize().toSize();
+        if (fit == "fit")
+            size = size.boundedTo(original);
+        size = original.scaled(size, Qt::KeepAspectRatio);
     }
-    auto pixmap = frame.scaled(widWidth, widHeight, aspectMode, Qt::SmoothTransformation);
-    QRect rectOfPixmap = pixmap.rect();
-    rectOfPixmap.moveBottomRight(viewport.bottomRight());
-    painter->drawPixmap(rectOfPixmap.topLeft(), pixmap);
-    painter->setOpacity(1.0);
-};
+
+    QRect target(QPoint(), size);
+    target.moveBottomRight(viewport.bottomRight());
+    painter->save();
+    painter->setOpacity(APPLICATION->settings()->get("CatOpacity").toFloat() / 100);
+    painter->setRenderHint(QPainter::SmoothPixmapTransform);
+    painter->drawPixmap(target, frame);
+    painter->restore();
+}

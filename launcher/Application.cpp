@@ -652,8 +652,8 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
         // Theming
         m_settings->registerSetting("IconTheme", QString());
-        m_settings->registerSetting("ApplicationTheme", "blue-goose-night");
-        m_settings->registerSetting("BackgroundCat", QString("kitteh"));
+        m_settings->registerSetting("ApplicationTheme", "blue-goose");
+        m_settings->registerSetting("BackgroundCat", QString("goose"));
 
         // Remembered state
         m_settings->registerSetting("LastUsedGroupForNewInstance", QString());
@@ -966,6 +966,10 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
     // Themes
     m_themeManager = std::make_unique<ThemeManager>();
+    // Qt emits this before refreshing its palette. Apply our colors after the platform update.
+    connect(styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+        m_themeManager->updateSystemAppearance();
+    }, Qt::QueuedConnection);
 
 #ifdef Q_OS_MACOS
     // for macOS: getting directory settings will generate URL security-scoped bookmarks if needed and not present
@@ -1261,34 +1265,24 @@ bool Application::createSetupWizard()
                    !settings()->get("AutomaticJavaSwitch").toBool() && !settings()->get("UserAskedAboutAutomaticJavaDownload").toBool();
     bool languageRequired = settings()->get("Language").toString().isEmpty();
     bool pasteInterventionRequired = settings()->get("PastebinURL") != "";
+    // Earlier setup wizards wrote a fixed Material color even for an untouched default profile.
+    settings()->registerSetting("MigratedBlueGooseAppearance", false);
+    if (!settings()->get("MigratedBlueGooseAppearance").toBool()) {
+        const auto icons = settings()->get("IconTheme").toString();
+        if (settings()->get("ApplicationTheme") == "blue-goose" && (icons == "flat" || icons == "flat_white"))
+            settings()->set("IconTheme", "material-auto");
+        settings()->set("MigratedBlueGooseAppearance", true);
+    }
     bool validWidgets = m_themeManager->isValidApplicationTheme(settings()->get("ApplicationTheme").toString());
     bool validIcons = m_themeManager->isValidIconTheme(settings()->get("IconTheme").toString());
     bool login = !m_accounts->anyAccountIsValid() && (capabilities().testAnyFlags(Application::SupportsMSA));
     bool themeInterventionRequired = !validWidgets || !validIcons;
     bool wizardRequired = javaRequired || languageRequired || pasteInterventionRequired || themeInterventionRequired || askjava || login;
     if (wizardRequired) {
-        const bool darkMode = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-        // set default theme after going into theme wizard
-        if (!validIcons) {
-            QString defaultIconTheme;
-            if (QApplication::style()->name() == "breeze") {
-                defaultIconTheme = darkMode ? "breeze_dark" : "breeze_light";
-            } else {
-                defaultIconTheme = darkMode ? "flat_white" : "flat";
-            }
-
-            settings()->set("IconTheme", defaultIconTheme);
-        }
-        if (!validWidgets) {
-#if defined(Q_OS_LINUX)
-            const QString style = "system";
-#else
-            const QString style = darkMode ? QStringLiteral("dark") : QStringLiteral("bright");
-
-#endif
-
-            settings()->set("ApplicationTheme", style);
-        }
+        if (!validIcons)
+            settings()->set("IconTheme", "material-auto");
+        if (!validWidgets)
+            settings()->set("ApplicationTheme", "blue-goose");
 
         m_themeManager->applyCurrentlySelectedTheme(true);
 

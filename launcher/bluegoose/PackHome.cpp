@@ -2,6 +2,7 @@
 #include "PackHome.h"
 #include "OfficialPack.h"
 #include "Application.h"
+#include "ui/themes/ThemeManager.h"
 #include "minecraft/MinecraftInstance.h"
 
 #include <QAbstractButton>
@@ -182,8 +183,9 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
-        p.setBrush(QColor(underMouse() || hasFocus() ? "#204862" : "#122f44"));
-        p.setPen(QColor(hasFocus() ? "#97def2" : "#26475b"));
+        const auto colors = QApplication::palette();
+        p.setBrush(underMouse() || hasFocus() ? colors.button() : colors.alternateBase());
+        p.setPen(hasFocus() ? colors.highlight().color() : colors.mid().color());
         p.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 9, 9);
         const QRect thumb(9, 8, 92, height() - 16);
         p.save();
@@ -196,12 +198,12 @@ protected:
         font.setPixelSize(16);
         font.setBold(true);
         p.setFont(font);
-        p.setPen(QColor("#f2faff"));
+        p.setPen(colors.text().color());
         p.drawText(QRect(118, 10, width()-151, 26), Qt::AlignVCenter, m_pack.title);
         font.setBold(false);
         font.setPixelSize(12);
         p.setFont(font);
-        p.setPen(QColor("#abcbdc"));
+        p.setPen(colors.windowText().color());
         p.drawText(QRect(118, 37, width()-151, 22), Qt::AlignVCenter, m_pack.genre);
         p.drawText(rect().adjusted(0,0,-17,0), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("→"));
     }
@@ -232,15 +234,26 @@ PackHome::PackHome(QWidget* parent) : QWidget(parent)
 {
     setObjectName("packHome");
     setAttribute(Qt::WA_StyledBackground);
-    setStyleSheet(R"(
-        QWidget#packHome, QWidget#content, QScrollArea { background: #0b2233; color: #eff8ff; }
-        QPushButton { color: #e6f5fd; background: #193d54; border: 1px solid #375b70; border-radius: 7px; padding: 7px 12px; }
-        QPushButton:hover { background: #29526a; }
-        QPushButton:focus { border: 2px solid #8fdaee; }
-        QPushButton#primary { background: #b8eaf0; color: #0b3042; font-weight: bold; }
-        QPushButton#primary:hover { background: #dcf9fb; }
-        QPushButton:disabled { background: #223947; color: #a0b4bf; }
-    )");
+    // Stylesheets cache resolved colors. Refresh in place so a system switch keeps
+    // the selected pack, focus, scroll position and any pending release check.
+    auto applyColors = [this] {
+        const auto p = QApplication::palette();
+        setStyleSheet(QStringLiteral(R"(
+            QWidget#packHome, QWidget#content, QScrollArea { background: %1; color: %2; }
+            QLabel { color: %2; }
+            QPushButton { color: %3; background: %4; border: 1px solid %5; border-radius: 7px; padding: 7px 12px; }
+            QPushButton:hover { background: %6; }
+            QPushButton:focus { border: 2px solid %7; }
+            QPushButton#primary { background: %8; color: %9; font-weight: bold; }
+            QPushButton#primary:hover { border: 2px solid %2; }
+            QPushButton:disabled, QPushButton#primary:disabled { background: %4; color: %10; }
+        )").arg(p.base().color().name(), p.text().color().name(), p.buttonText().color().name(),
+                p.button().color().name(), p.mid().color().name(), p.midlight().color().name(),
+                p.link().color().name(), p.highlight().color().name(), p.highlightedText().color().name(),
+                p.color(QPalette::Disabled, QPalette::ButtonText).name()));
+    };
+    connect(APPLICATION->themeManager(), &ThemeManager::appearanceChanged, this, applyColors);
+    applyColors();
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -250,7 +263,7 @@ PackHome::PackHome(QWidget* parent) : QWidget(parent)
     auto* logo = new QLabel;
     logo->setPixmap(QIcon(":/io.github.TheBlueGoose.BlueGooseLauncher.svg").pixmap(36, 36));
     nav->addWidget(logo);
-    nav->addWidget(label("Blue Goose", "color: #e6f6ff; font-size: 20px; font-weight: bold;"));
+    nav->addWidget(label("Blue Goose", "font-size: 20px; font-weight: bold;"));
     nav->addStretch();
     auto* classic = button(tr("Prism library"));
     auto* accounts = button(tr("Accounts"));
@@ -323,8 +336,8 @@ void PackHome::render(bool detail)
     layout->addWidget(hero);
     if (detail) {
         layout->addSpacing(4);
-        layout->addWidget(label(pack.description, "color: #e8f7ff; font-size: 17px;"));
-        auto* status = label({}, "color: #afd0e0; font-size: 14px;");
+        layout->addWidget(label(pack.description, "font-size: 17px;"));
+        auto* status = label({}, "font-size: 14px;");
         layout->addWidget(status);
         auto* actions = new QHBoxLayout;
         auto* play = button(tr("Update and play"), true);
@@ -368,7 +381,7 @@ void PackHome::render(bool detail)
         check();
     } else {
         layout->addSpacing(5);
-        layout->addWidget(label(tr("Official packs"), "color: #e6f6ff; font-size: 20px; font-weight: bold;"));
+        layout->addWidget(label(tr("Official packs"), "font-size: 20px; font-weight: bold;"));
         for (int i = 0; i < static_cast<int>(packs().size()); ++i) {
             auto* row = new PackRow(packs()[i]);
             layout->addWidget(row);

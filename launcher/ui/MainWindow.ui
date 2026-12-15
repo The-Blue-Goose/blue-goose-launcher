@@ -248,13 +248,13 @@
     <bool>true</bool>
    </property>
    <property name="icon">
-    <iconset theme="cat"/>
+    <iconset theme="goose"/>
    </property>
    <property name="text">
-    <string>&amp;Meow</string>
+    <string>&amp;Honk</string>
    </property>
    <property name="toolTip">
-    <string>It's a fluffy kitty :3</string>
+    <string>Show or hide the background goose</string>
    </property>
   </action>
   <action name="actionToggleStatusBar">
@@ -759,10 +759,10 @@
     <iconset theme="viewfolder"/>
    </property>
    <property name="text">
-    <string>&amp;Cat Packs</string>
+    <string>&amp;Goose Packs</string>
    </property>
    <property name="toolTip">
-    <string>Open the cat packs folder in a file browser.</string>
+    <string>Open the goose packs folder in a file browser.</string>
    </property>
   </action>
   <action name="actionViewJavaFolder">

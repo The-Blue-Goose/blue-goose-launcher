@@ -20,6 +20,7 @@
 
 #include <QDir>
 #include <QLoggingCategory>
+#include <QObject>
 #include <QString>
 #include <memory>
 
@@ -34,10 +35,12 @@ inline auto themeWarningLog() {
     return qWarning() << "[Theme]";
 }
 
-class ThemeManager {
+class ThemeManager : public QObject {
+    Q_OBJECT
+
    public:
     ThemeManager();
-    ~ThemeManager();
+    ~ThemeManager() override;
 
     QList<IconTheme*> getValidIconThemes();
     QList<ITheme*> getValidApplicationThemes();
@@ -46,6 +49,7 @@ class ThemeManager {
     QDir getIconThemesFolder();
     QDir getApplicationThemesFolder();
     QDir getCatPacksFolder();
+    void updateSystemAppearance();
     void applyCurrentlySelectedTheme(bool initial = false);
     void setIconTheme(const QString& name);
     void setApplicationTheme(const QString& name, bool initial = false);
@@ -59,6 +63,9 @@ class ThemeManager {
     const LogColors& getLogColors() { return m_logColors; }
 
     void refresh();
+
+   signals:
+    void appearanceChanged();
 
    private:
     std::map<QString, std::unique_ptr<ITheme>> m_themes;

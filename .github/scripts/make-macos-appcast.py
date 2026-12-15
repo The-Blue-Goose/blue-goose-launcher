@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 import plistlib
 import re
 import subprocess
@@ -33,6 +34,7 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("updates/macos.xml"))
     args = parser.parse_args()
 
+    key = os.environ.pop("SPARKLE_PRIVATE_KEY", "") or None
     release = json.loads(subprocess.check_output([
         "gh", "api", f"repos/{args.repo}/releases/tags/{args.tag}",
     ]))
@@ -59,16 +61,23 @@ def main():
         if previous and new_version < version_parts(previous):
             raise SystemExit(f"The feed already has a newer version ({previous})")
 
-    sparkles_tools = args.sign_tool.resolve().parent
-    public_key = subprocess.check_output([
-        str(sparkles_tools / "generate_keys"), "--account", args.key_account, "-p",
-    ], text=True).strip()
+    sign_tool = [str(args.sign_tool.resolve())]
+    if key:
+        sign_tool.extend(["--ed-key-file", "-"])
+        public_key = os.environ["SPARKLE_PUBLIC_KEY"]
+    else:
+        sign_tool.extend(["--account", args.key_account])
+        public_key = subprocess.check_output([
+            str(args.sign_tool.resolve().with_name("generate_keys")), "--account", args.key_account, "-p",
+        ], text=True).strip()
     if metadata.get("SUPublicEDKey") != public_key:
-        raise SystemExit("The bundle's public key does not match the signing key in the Keychain")
+        raise SystemExit("The bundle's public key does not match the configured updater key")
 
-    sign_tool = [str(args.sign_tool.resolve()), "--account", args.key_account]
-    signature = subprocess.check_output([*sign_tool, "-p", str(args.archive)], text=True).strip()
-    subprocess.run([*sign_tool, "--verify", str(args.archive), signature], check=True)
+    def sign(*args):
+        return subprocess.check_output([*sign_tool, *args], text=True, input=key).strip()
+
+    signature = sign("-p", str(args.archive))
+    sign("--verify", str(args.archive), signature)
 
     ET.register_namespace("sparkle", SPARKLE)
     root = ET.Element("rss", {"version": "2.0"})
@@ -95,8 +104,8 @@ def main():
         feed = Path(temp) / "macos.xml"
         ET.indent(root)
         ET.ElementTree(root).write(feed, encoding="utf-8", xml_declaration=True)
-        subprocess.run([*sign_tool, str(feed)], check=True)
-        subprocess.run([*sign_tool, "--verify", str(feed)], check=True)
+        sign(str(feed))
+        sign("--verify", str(feed))
         feed.replace(args.output)
 
 

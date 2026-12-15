@@ -46,6 +46,9 @@
 
 QString BasicCatPack::path() const
 {
+    if (m_id == "goose")
+        return QStringLiteral(":/backgrounds/goose");
+
     const auto now = QDate::currentDate();
     const auto birthday = QDate(now.year(), 11, 1);
     const auto xmas = QDate(now.year(), 12, 25);
@@ -83,9 +86,9 @@ Result<std::unique_ptr<JsonCatPack>> JsonCatPack::create(const QFileInfo& manife
 {
     auto cat = std::unique_ptr<JsonCatPack>(new JsonCatPack(manifestInfo.dir().dirName()));
     auto path = manifestInfo.path();
-    TRY_INTO(const auto& root, Json::requireObject(manifestInfo.absoluteFilePath(), "CatPack JSON file"))
-    TRY_INTO(cat->m_name, Json::requireString(root, "name", "Catpack name"))
-    TRY_INTO(const auto& defaultPath, Json::requireString(root, "default", "Default Cat"))
+    TRY_INTO(const auto& root, Json::requireObject(manifestInfo.absoluteFilePath(), "Goose pack JSON file"))
+    TRY_INTO(cat->m_name, Json::requireString(root, "name", "Goose pack name"))
+    TRY_INTO(const auto& defaultPath, Json::requireString(root, "default", "Default background"))
     cat->m_default_path = FS::PathCombine(path, defaultPath);
     auto variants = root["variants"].toArray();
     for (auto v : variants) {

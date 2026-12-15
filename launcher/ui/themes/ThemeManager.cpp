@@ -144,8 +144,9 @@ void ThemeManager::initializeWidgets()
 {
     themeDebugLog() << "<> Initializing Widget Themes";
     themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<SystemTheme>(m_defaultStyle, m_defaultPalette, true));
-    addTheme(std::make_unique<BlueGooseTheme>(false));
-    addTheme(std::make_unique<BlueGooseTheme>(true));
+    addTheme(std::make_unique<BlueGooseTheme>());
+    addTheme(std::make_unique<BlueGooseTheme>(Qt::ColorScheme::Light));
+    addTheme(std::make_unique<BlueGooseTheme>(Qt::ColorScheme::Dark));
     auto darkThemeId = addTheme(std::make_unique<DarkTheme>());
     themeDebugLog() << "Loading Built-in Theme:" << darkThemeId;
     themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<BrightTheme>());
@@ -231,7 +232,7 @@ QList<CatPack*> ThemeManager::getValidCatPacks()
 
 bool ThemeManager::isValidIconTheme(const QString& id)
 {
-    return !id.isEmpty() && m_icons.contains(id);
+    return id == "material-auto" || (!id.isEmpty() && m_icons.contains(id));
 }
 
 bool ThemeManager::isValidApplicationTheme(const QString& id)
@@ -256,6 +257,12 @@ QDir ThemeManager::getCatPacksFolder()
 
 void ThemeManager::setIconTheme(const QString& name)
 {
+    if (name == "material-auto") {
+        const auto palette = QApplication::palette();
+        const bool dark = palette.window().color().lightness() < palette.windowText().color().lightness();
+        QIcon::setThemeName(dark ? "flat_white" : "flat");
+        return;
+    }
     if (!m_icons.contains(name)) {
         themeWarningLog() << "Tried to set invalid icon theme:" << name;
         return;
@@ -266,7 +273,6 @@ void ThemeManager::setIconTheme(const QString& name)
 
 void ThemeManager::setApplicationTheme(const QString& name, bool initial)
 {
-    auto systemPalette = qApp->palette();
     auto themeIter = m_themes.find(name);
     if (themeIter != m_themes.end()) {
         auto& theme = themeIter->second;
@@ -275,16 +281,32 @@ void ThemeManager::setApplicationTheme(const QString& name, bool initial)
         setTitlebarColorOfAllWindowsOnMac(qApp->palette().window().color());
 
         m_logColors = theme->logColorScheme();
+        setIconTheme(APPLICATION->settings()->get("IconTheme").toString());
+        emit appearanceChanged();
     } else {
         themeWarningLog() << "Tried to set invalid theme:" << name;
     }
 }
 
+void ThemeManager::updateSystemAppearance()
+{
+    // Keep the running Fusion style and the open views. Only the palette needs to change.
+    auto* settings = APPLICATION->settings();
+    const auto themeId = settings->get("ApplicationTheme").toString();
+    if (themeId == "blue-goose") {
+        auto* theme = getTheme(themeId);
+        m_logColors = theme->logColorScheme();
+        QApplication::setPalette(theme->colorScheme());
+        setTitlebarColorOfAllWindowsOnMac(qApp->palette().window().color());
+    }
+    if (settings->get("IconTheme") == "material-auto")
+        setIconTheme("material-auto");
+    emit appearanceChanged();
+}
+
 void ThemeManager::applyCurrentlySelectedTheme(bool initial)
 {
     auto* settings = APPLICATION->settings();
-    setIconTheme(settings->get("IconTheme").toString());
-    themeDebugLog() << "<> Icon theme set.";
     auto applicationTheme = settings->get("ApplicationTheme").toString();
     if (applicationTheme == "") {
         applicationTheme = m_defaultStyle;
@@ -303,7 +325,7 @@ QString ThemeManager::getCatPack(const QString& catName)
     }
     themeWarningLog() << "Tried to get invalid catPack:" << catName;
 
-    return m_catPacks.begin()->second->path();
+    return m_catPacks.at("goose")->path();
 }
 
 QString ThemeManager::addCatPack(std::unique_ptr<CatPack> catPack)
@@ -319,13 +341,9 @@ QString ThemeManager::addCatPack(std::unique_ptr<CatPack> catPack)
 
 void ThemeManager::initializeCatPacks()
 {
-    QList<std::pair<QString, QString>> defaultCats{ { "kitteh", QObject::tr("Background Cat (from MultiMC)") },
-                                                    { "rory", QObject::tr("Rory ID 11 (drawn by Ashtaka)") },
-                                                    { "rory-flat", QObject::tr("Rory ID 11 (flat edition, drawn by Ashtaka)") },
-                                                    { "teawie", QObject::tr("Teawie (drawn by SympathyTea)") } };
-    for (const auto& [id, name] : defaultCats) {
-        addCatPack(std::unique_ptr<CatPack>(new BasicCatPack(id, name)));
-    }
+    addCatPack(std::make_unique<BasicCatPack>("goose", QObject::tr("Blue Goose")));
+    addCatPack(std::make_unique<BasicCatPack>("kitteh", QObject::tr("Background Cat (from MultiMC)")));
+
     if (!m_catPacksFolder.mkpath(".")) {
         themeWarningLog() << "Couldn't create catpacks folder";
     }
@@ -351,7 +369,9 @@ void ThemeManager::initializeCatPacks()
     for (const auto& dirEntry :
          QDirListing(m_catPacksFolder.path(), QDirListing::IteratorFlag::DirsOnly | QDirListing::IteratorFlag::ResolveSymlinks)) {
         QDir dir(dirEntry.filePath());
-        QFileInfo manifest(dir.absoluteFilePath("catpack.json"));
+        QFileInfo manifest(dir.absoluteFilePath("goosepack.json"));
+        if (!manifest.isFile())
+            manifest = QFileInfo(dir.absoluteFilePath("catpack.json"));  // Prism compatibility
         if (manifest.isFile()) {
             // Load background manifest
             themeDebugLog() << "Loading background manifest from:" << manifest.absoluteFilePath();

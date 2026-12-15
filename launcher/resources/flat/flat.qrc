@@ -2,10 +2,10 @@
 <RCC version="1.0">
     <qresource prefix="/icons/flat">
         <file>index.theme</file>
+        <file alias="scalable/goose.svg">../goose-dark.svg</file>
         <file>scalable/about.svg</file>
         <file>scalable/accounts.svg</file>
         <file>scalable/bug.svg</file>
-        <file>scalable/cat.svg</file>
         <file>scalable/centralmods.svg</file>
         <file>scalable/checkupdate.svg</file>
         <file>scalable/copy.svg</file>

@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/icons/breeze_dark">
         <file>index.theme</file>
+        <file alias="scalable/goose.svg">../goose-light.svg</file>
         <file>scalable/about.svg</file>
         <file>scalable/accounts.svg</file>
         <file>scalable/bug.svg</file>

@@ -73,6 +73,9 @@ AppearanceWidget::AppearanceWidget(bool themesOnly, QWidget* parent)
         updateCatPreview();
     }
 
+    if (!themesOnly) {
+        connect(APPLICATION->themeManager(), &ThemeManager::appearanceChanged, this, &AppearanceWidget::updateConsolePreview);
+    }
     connect(m_ui->fontSizeBox, &QSpinBox::valueChanged, this, &AppearanceWidget::updateConsolePreview);
     connect(m_ui->consoleFont, &QFontComboBox::currentFontChanged, this, &AppearanceWidget::updateConsolePreview);
 
@@ -144,7 +147,7 @@ void AppearanceWidget::applyIconTheme(int index)
     auto newIconTheme = m_ui->iconsComboBox->itemData(index).toString();
     if (originalIconTheme != newIconTheme) {
         settings->set("IconTheme", newIconTheme);
-        APPLICATION->themeManager()->applyCurrentlySelectedTheme();
+        APPLICATION->themeManager()->setIconTheme(newIconTheme);
     }
 }
 
@@ -157,8 +160,6 @@ void AppearanceWidget::applyWidgetTheme(int index)
         settings->set("ApplicationTheme", newAppTheme);
         APPLICATION->themeManager()->applyCurrentlySelectedTheme();
     }
-
-    updateConsolePreview();
 }
 
 void AppearanceWidget::applyCatTheme(int index)
@@ -191,6 +192,7 @@ void AppearanceWidget::loadThemeSettings()
     const QString currentIconTheme = settings->get("IconTheme").toString();
     const auto iconThemes = APPLICATION->themeManager()->getValidIconThemes();
 
+    m_ui->iconsComboBox->addItem(QIcon::fromTheme("settings"), tr("Material (Automatic)"), "material-auto");
     for (int i = 0; i < iconThemes.count(); ++i) {
         const IconTheme* theme = iconThemes[i];
 
@@ -198,7 +200,7 @@ void AppearanceWidget::loadThemeSettings()
         m_ui->iconsComboBox->addItem(iconForComboBox, theme->name(), theme->id());
 
         if (currentIconTheme == theme->id())
-            m_ui->iconsComboBox->setCurrentIndex(i);
+            m_ui->iconsComboBox->setCurrentIndex(i + 1);
     }
 
     const QString currentTheme = settings->get("ApplicationTheme").toString();
@@ -223,10 +225,9 @@ void AppearanceWidget::loadThemeSettings()
 
             QIcon catIcon = QIcon(QString("%1").arg(cat->path()));
             m_ui->catPackComboBox->addItem(catIcon, cat->name(), cat->id());
-
-            if (currentCat == cat->id())
-                m_ui->catPackComboBox->setCurrentIndex(i);
         }
+        const int selected = m_ui->catPackComboBox->findData(currentCat);
+        m_ui->catPackComboBox->setCurrentIndex(selected < 0 ? m_ui->catPackComboBox->findData("goose") : selected);
     }
 
     m_ui->iconsComboBox->blockSignals(false);

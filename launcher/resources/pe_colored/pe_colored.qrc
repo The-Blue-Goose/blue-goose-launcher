@@ -2,6 +2,7 @@
 <RCC version="1.0">
     <qresource prefix="/icons/pe_colored">
         <file>index.theme</file>
+        <file alias="scalable/goose.svg">../goose-color.svg</file>
         <file>scalable/about.svg</file>
         <file>scalable/accounts.svg</file>
         <file>scalable/bug.svg</file>

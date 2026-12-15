@@ -2,14 +2,15 @@
 
 Blue Goose is an independent, native C++/Qt fork of [Prism Launcher](https://prismlauncher.org/) for players who build and share custom Minecraft Java Edition modpacks. Each pack gets a cover, a logo and a page of its own. The goal is to let a server owner send friends one collection file, then use packwiz to keep each installation on the release the server runs.
 
-[0.1.5 private preview](https://github.com/The-Blue-Goose/blue-goose-launcher/releases/tag/v0.1.5-preview) · [0.2.0 design](docs/0.2.0.md) · [Milestone and tasks](https://github.com/The-Blue-Goose/blue-goose-launcher/milestone/1) · [Self-host the website](website/README.md)
+[Private previews](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) · [0.2.0 design](docs/0.2.0.md) · [Milestone and tasks](https://github.com/The-Blue-Goose/blue-goose-launcher/milestone/1) · [Self-host the website](website/README.md)
 
 ![Preview of the Blue Goose pack library with four example packs](website/dist/assets/launcher.webp)
 
-## What you can try in 0.1.5
+## What you can try in 0.1.6
 
 - Browse four illustrated **placeholders** on the home carousel. Right-click a pack or its artwork to change or restore its logo. The cover and Prism icon remain separate. The packs await their first published manifests.
-- Open **Prism library** for personal instances, settings, accounts and mod management. Return with **Blue Goose home**. Choose **Blue Goose · Night**, **Blue Goose · Day** or **System**. This fork includes a native macOS fix for missing checkboxes in lists such as Mods.
+- Open **Prism library** for personal instances, settings, accounts and mod management. Return with **Blue Goose home**. Under **Settings → Appearance**, **Blue Goose (System)** follows the desktop while **Material (Automatic)** adjusts icon contrast. Choose **Blue Goose Light**, **Blue Goose Dark** or another Prism theme for a fixed look. This fork includes a native macOS fix for missing checkboxes in lists such as Mods.
+- Click the goose in the library toolbar to show or hide the background. **Goose Pack** offers Blue Goose and the MultiMC Background Cat. Use **Open Folder** to add your own artwork or a pack with a `goosepack.json` or Prism-compatible `catpack.json` manifest, then click **Reload All**.
 - The built-in **TBG Packs** path checks a GitHub release pointer and uses packwiz before launch. See [publishing a pack](#publishing-a-pack). Ordinary personal instances keep Prism’s launch path.
 
 **Sign-in status.** Each player needs a Microsoft account with access to Minecraft Java Edition for authenticated play. Microsoft browser redirects have been tested. Minecraft Services returned HTTP 403 at token exchange. Game authentication, multiplayer and complete provider downloads still need verification. Keep server authentication enabled.
@@ -38,7 +39,9 @@ Publish each tester build on the private GitHub Releases page as a tagged prerel
 
 Publish previews in version order and verify that the new entry appears above the previous one. Keep older releases, notes, and installers available so testers can compare builds and identify regressions.
 
-For a macOS preview, set **preview-version** in the Build workflow to the release's three-part version, such as `0.1.3`. The workflow embeds the public key from `SPARKLE_ED25519_PUBLIC_KEY` and signs update archives with the Actions secret `SPARKLE_ED25519_KEY`. Attach the exact workflow ZIP as `BlueGooseLauncher-macOS-universal.zip` and the DMG for manual installs. After publishing the `v<version>-preview` release, run `.github/scripts/make-macos-appcast.py` with Python 3.11 or later, the release tag, the local ZIP path, `--repo The-Blue-Goose/blue-goose-launcher` and `--sign-tool /path/to/Sparkle/bin/sign_update`. The script uses the `blue-goose-launcher` signing key in your macOS Keychain. Commit and push the generated `updates/macos.xml` to `main`.
+For a private preview, add `.github/release-notes/<version>.md` on `main`. Run **Build** on that branch with **all**, **Release**, packaging enabled, a three-part **preview-version** and **publish-preview** checked. Only this opt-in run publishes a prerelease. It checks the four downloads after every platform passes, publishes them at the tested commit and signs and pushes the macOS feed. Leave publication unchecked for ordinary builds.
+
+For a manual macOS preview, set **preview-version** in the Build workflow to the release's three-part version, such as `0.1.3`. The workflow embeds the public key from `SPARKLE_ED25519_PUBLIC_KEY` and signs update archives with the Actions secret `SPARKLE_ED25519_KEY`. Attach the exact workflow ZIP as `BlueGooseLauncher-macOS-universal.zip` and the DMG for manual installs. After publishing the `v<version>-preview` release, run `.github/scripts/make-macos-appcast.py` with Python 3.11 or later, the release tag, the local ZIP path, `--repo The-Blue-Goose/blue-goose-launcher` and `--sign-tool /path/to/Sparkle/bin/sign_update`. The script uses the `blue-goose-launcher` signing key in your macOS Keychain. Commit and push the generated `updates/macos.xml` to `main`.
 
 Testers install their first updater-enabled macOS preview manually. Install GitHub CLI, sign in with `gh auth login --hostname github.com` using an account with access to the private repository, and reopen Blue Goose. The app can then check for and install signed updates. Unsigned-in testers can keep downloading from the release page with a signed-in browser. Apple Developer ID signing and notarization are separate from the Sparkle signatures.
 
@@ -46,7 +49,7 @@ Register the fork's Microsoft application for Minecraft sign-in and obtain its C
 
 ## Publishing a pack
 
-In 0.1.5 the default distribution origin is a **separate, anonymously readable** GitHub repository named `The-Blue-Goose/blue-goose-packs`. The launcher source stays private. No distribution repository or pack content is created by this fork. Until a pack is published its detail page shows that it is awaiting a server release. Clients do not need GitHub credentials for pack updates.
+The default distribution origin is a **separate, anonymously readable** GitHub repository named `The-Blue-Goose/blue-goose-packs`. The launcher source stays private. No distribution repository or pack content is created by this fork. Until a pack is published its detail page shows that it is awaiting a server release. Clients do not need GitHub credentials for pack updates.
 
 | Pack | Directory and channel ID |
 | --- | --- |
