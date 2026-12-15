@@ -35,7 +35,6 @@ for pack in catalog["packs"]:
     for field, suffix in (("background", ""), ("logo", "-logo")):
         path = f"assets/{pack['id']}{suffix}.webp"
         check(pack[field] == path and path not in files, f"Wrong or duplicate asset {path}")
-        check(f'src="{path}"' in page, f"Missing from gallery: {path}")
         files[path] = (dist / path).read_bytes()
 
 archive = dist / "blue-goose-sample.zip"

@@ -12,7 +12,6 @@
         <link rel="icon" href="assets/goose.png" />
         <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href="style.css" />
-        <script defer src="site.js"></script>
     </head>
     <body id="top">
         <a class="skip" href="#main">Skip to content</a>
@@ -25,15 +24,6 @@
             </symbol>
             <symbol id="star" viewBox="0 0 16 16">
                 <path d="M7 0h2v4h2v2h2v1h3v2h-3v1h-2v2H9v4H7v-4H5v-2H3V9H0V7h3V6h2V4h2z" />
-            </symbol>
-            <symbol id="stack" viewBox="0 0 24 24">
-                <path
-                    d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linejoin="round"
-                />
             </symbol>
             <symbol id="download" viewBox="0 0 24 24">
                 <path
@@ -50,7 +40,6 @@
                     ><img width="40" height="40" src="assets/goose.png" alt="" />Blue Goose<span>Launcher</span></a
                 >
                 <nav aria-label="Main navigation">
-                    <a href="#gallery">Packs</a>
                     <a href="#launcher">Launcher</a>
                     <a href="#roadmap">Roadmap</a>
                     <a href="#signin">Sign-in</a>
@@ -80,7 +69,7 @@
             </div>
         </header>
         <main id="main">
-            <section class="showcase" aria-label="Blue Goose Launcher and sample pack gallery">
+            <section class="showcase" aria-label="Blue Goose Launcher">
                 <div class="hero">
                     <div class="scene" aria-hidden="true">
                         <img id="landscape" src="assets/vanilla-with-sprinkles.webp" fetchpriority="high" alt="" />
@@ -101,56 +90,7 @@
                                 >0.2.0 roadmap <svg aria-hidden="true"><use href="#arrow" /></svg
                             ></a>
                         </div>
-                        <p class="caption" aria-live="polite" aria-atomic="true">
-                            <svg aria-hidden="true"><use href="#star" /></svg
-                            ><span id="current">Vanilla with Sprinkles</span>
-                        </p>
                     </div>
-                </div>
-                <div class="wrap gallery" id="gallery">
-                    <div class="bar">
-                        <h2>
-                            <svg aria-hidden="true"><use href="#stack" /></svg>Sample packs
-                        </h2>
-                        <div class="controls">
-                            <span id="count">01 / 04</span>
-                            <button type="button" aria-label="Previous pack" id="previous">
-                                <svg class="left" aria-hidden="true"><use href="#arrow" /></svg>
-                            </button>
-                            <button type="button" aria-label="Next pack" id="next">
-                                <svg aria-hidden="true"><use href="#arrow" /></svg>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="covers" role="group" aria-label="Choose a pack to preview its cover">
-                        <button type="button" aria-pressed="true">
-                            <img class="art" src="assets/vanilla-with-sprinkles.webp" alt="" />
-                            <img
-                                class="logo"
-                                src="assets/vanilla-with-sprinkles-logo.webp"
-                                alt="Vanilla with Sprinkles"
-                            />
-                        </button>
-                        <button type="button" aria-pressed="false">
-                            <img class="art" src="assets/create-cobblemon.webp" alt="" />
-                            <img class="logo" src="assets/create-cobblemon-logo.webp" alt="Create: Cobblemon" />
-                        </button>
-                        <button type="button" aria-pressed="false">
-                            <img class="art" src="assets/keep-creating.webp" alt="" />
-                            <img
-                                class="logo gear"
-                                src="assets/keep-creating-logo.webp"
-                                alt="Create: Keep Creating"
-                            />
-                        </button>
-                        <button type="button" aria-pressed="false">
-                            <img class="art" src="assets/cobblemon-refined.webp" alt="" />
-                            <img class="logo" src="assets/cobblemon-refined-logo.webp" alt="Cobblemon Refined" />
-                        </button>
-                    </div>
-                    <noscript
-                        >The four covers are concept art. Enable JavaScript to change the featured scene.</noscript
-                    >
                 </div>
             </section>
             <section id="launcher" class="band">
@@ -283,7 +223,7 @@
                     <details>
                         <summary>Can I play the four packs today?</summary>
                         <p>
-                            The gallery shows placeholder artwork. The built-in entries are waiting for their first
+                            The launcher shows placeholder artwork while the built-in packs await their first
                             server releases. In the preview, the launcher checks a GitHub release pointer and uses
                             <a href="https://packwiz.infra.link/tutorials/installing/packwiz-installer/"
                                 >packwiz</a

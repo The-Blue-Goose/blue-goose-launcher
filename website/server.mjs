@@ -6,7 +6,6 @@ const dist = new URL('./dist/', import.meta.url);
 const contentTypes = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
-    '.js': 'text/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.webp': 'image/webp',
     '.png': 'image/png',
@@ -20,7 +19,6 @@ const publicFiles = new Map([
     ['/', 'index.html'],
     ['/index.html', 'index.html'],
     ['/style.css', 'style.css'],
-    ['/site.js', 'site.js'],
     ['/launcher.json', 'launcher.json'],
     ['/blue-goose.example.json', 'blue-goose.example.json'],
     ['/blue-goose-sample.zip', 'blue-goose-sample.zip'],
