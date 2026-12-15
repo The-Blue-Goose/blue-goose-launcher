@@ -12,7 +12,7 @@ The private repository's **Build** workflow builds and tests Linux x86-64, Windo
 
 For a quick check, select one platform and enable **skip-packaging** to run the normal build and tests without producing installers or uploading artifacts. Leave it unchecked for tester builds. Keep **macos-26** for the Apple Silicon host. Both Mac hosts build the same universal package.
 
-The job summary shows how many vcpkg archives were reusable. New toolchains and dependency updates can require a cold build. Linux also reports compiler cache statistics in **Show compiler cache usage**. Qt caches and dependency archives are separate from the launcher binaries.
+The job summary shows how many vcpkg archives were reusable. New toolchains and dependency updates can require a cold build. Linux also reports compiler cache statistics in **Show compiler cache usage**. The workflow checks the cached Qt SDK before running the installer and replaces it if the check fails. Each build job has a 90-minute limit, with a five-minute default timeout per test.
 
 ### Preview releases
 

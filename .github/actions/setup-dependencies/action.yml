@@ -124,15 +124,52 @@ runs:
       with:
         python-version: '3.15'
 
+    # Restore before starting aqt. Its Python setup runs even on a built-in cache hit.
+    - name: Select Qt SDK cache
+      id: qt-key
+      shell: bash
+      env:
+        KIT: ${{ inputs.msystem || 'desktop' }}
+        VERSION: ${{ inputs.qt-version }}
+        RECIPE: ${{ hashFiles('.github/actions/setup-dependencies/action.yml', '.github/scripts/restore-qt.py') }}
+      run: echo "prefix=qt-$RUNNER_OS-$RUNNER_ARCH-$KIT-$VERSION-$RECIPE-" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Qt SDK
+      uses: actions/cache/restore@v5
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/blue-goose-sdk/Qt
+        key: ${{ steps.qt-key.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ${{ steps.qt-key.outputs.prefix }}
+
+    - name: Check cached Qt SDK
+      id: qt
+      shell: bash
+      env:
+        QT_VERSION: ${{ inputs.qt-version }}
+      run: python .github/scripts/restore-qt.py
+
     - name: Install Qt
+      if: steps.qt.outputs.ready != 'true'
       uses: jurplel/install-qt-action@v4
       with:
         version: ${{ inputs.qt-version }}
         setup-python: false
         aqtsource: git+https://github.com/miurahr/aqtinstall.git@16db45a70b5905ad596941b223469bc86a56901e
         modules: qtimageformats qtnetworkauth
-        cache: true
+        dir: ${{ runner.temp }}/blue-goose-sdk
+        cache: false
+        install-deps: false
         arch: ${{ inputs.msystem != '' && 'win64_llvm_mingw' || '' }}
+
+    # Save before packaging filters plugins for the Linux AppImage.
+    - name: Save Qt SDK
+      if: steps.qt.outputs.ready != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/blue-goose-sdk/Qt
+        key: ${{ steps.qt-key.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Set Qt6_DIR
       shell: bash
