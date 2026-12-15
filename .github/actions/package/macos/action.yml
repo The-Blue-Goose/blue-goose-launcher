@@ -74,6 +74,8 @@ runs:
 
         sudo codesign --sign "$APPLE_CODESIGN_ID" --deep --force --entitlements "$ENTITLEMENTS_FILE" --options runtime "bluegoose.app"
         codesign --verify --deep --strict "bluegoose.app"
+        lipo -verify_arch arm64 x86_64 "bluegoose.app/Contents/MacOS/bluegoose"
+        test -s "bluegoose.app/Contents/Resources/jars/packwiz-installer.jar"
         mv "bluegoose.app" "Blue Goose Launcher.app"
 
     - name: Notarize
@@ -130,7 +132,11 @@ runs:
         sparkle_tools=$(mktemp -d "$RUNNER_TEMP/sparkle.XXXXXXXX")
         trap 'rm -r "$sparkle_tools"' EXIT
 
-        curl --fail --silent --show-error --location --retry 3 "$sparkle_url" -o "$sparkle_tools/sparkle.tar.xz"
+        if [ -f build/Sparkle.tar.xz ]; then
+          cp build/Sparkle.tar.xz "$sparkle_tools/sparkle.tar.xz"
+        else
+          curl --fail --silent --show-error --location --retry 3 "$sparkle_url" -o "$sparkle_tools/sparkle.tar.xz"
+        fi
         printf '%s  %s\n' "$sparkle_sha256" "$sparkle_tools/sparkle.tar.xz" | shasum -a 256 -c -
         tar -xf "$sparkle_tools/sparkle.tar.xz" -C "$sparkle_tools" ./bin/sign_update
 
@@ -145,11 +151,17 @@ runs:
     - name: Upload binary tarball
       uses: actions/upload-artifact@v7
       with:
+        retention-days: 7
+        if-no-files-found: error
         name: BlueGooseLauncher-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}
+        compression-level: 0
         path: BlueGooseLauncher.zip
 
     - name: Upload disk image
       uses: actions/upload-artifact@v7
       with:
+        retention-days: 7
+        if-no-files-found: error
         name: BlueGooseLauncher-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}.dmg
+        compression-level: 0
         path: BlueGooseLauncher.dmg

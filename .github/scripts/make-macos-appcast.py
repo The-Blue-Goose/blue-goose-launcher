@@ -76,6 +76,7 @@ def main():
     ET.SubElement(channel, "title").text = "Blue Goose Launcher previews"
     ET.SubElement(channel, "link").text = f"https://github.com/{args.repo}/releases"
     ET.SubElement(channel, "description").text = "Private macOS development previews"
+    ET.SubElement(channel, f"{{{SPARKLE}}}bundleIdentifier").text = metadata["CFBundleIdentifier"]
     item = ET.SubElement(channel, "item")
     ET.SubElement(item, "title").text = release["name"]
     ET.SubElement(item, f"{{{SPARKLE}}}version").text = version

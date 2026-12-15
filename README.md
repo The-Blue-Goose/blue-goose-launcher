@@ -6,9 +6,9 @@ A native C++/Qt Minecraft launcher for the four Blue Goose packs. The home scree
 
 ## Building and accounts
 
-Clone with `git clone --recurse-submodules`. Build prerequisites and platform instructions are in [the Prism development wiki](https://prismlauncher.org/wiki/development/build-instructions/). This fork starts from upstream tag `12.0.0`, commit `9e44e925e7c8b16e2935de3e6878483afef8b032`, including its prerelease history.
+Clone with `git clone --recurse-submodules`. Build prerequisites and platform instructions are in [the Prism development wiki](https://prismlauncher.org/wiki/development/build-instructions/). This fork starts from upstream tag `12.0.0`, commit `9e44e925e7c8b16e2935de3e6878483afef8b032`, including its prerelease history. The 12.x maintenance branch is merged through [9119acc19](https://github.com/PrismLauncher/PrismLauncher/commit/9119acc1953716e4434e34e22bcb9f4a8d8d15e4). Additional upstream fixes cover package paths, backup filenames, duplicate resources and plain-text notes.
 
-The private repository's **Build** workflow builds and tests Linux x86-64, Windows x64 and universal macOS (Intel and Apple Silicon), then packages the results as workflow artifacts. Dispatch with build type Release. macOS previews support private in-app launcher updates. Pack updates run independently.
+The private repository's **Build** workflow builds and tests Linux x86-64, Windows x64 and universal macOS (Intel and Apple Silicon), then packages the results as workflow artifacts. Dispatch with build type Release. Temporary workflow artifacts expire after seven days. Attach the exact installers to a GitHub Release before expiry for long-term testing. macOS previews support private in-app launcher updates. Pack updates run independently.
 
 ### Preview releases
 
@@ -20,11 +20,11 @@ For a macOS preview, set **preview-version** in the Build workflow to the releas
 
 Testers install their first updater-enabled macOS preview manually. Install GitHub CLI, sign in with `gh auth login --hostname github.com` using an account with access to the private repository, and reopen Blue Goose. The app can then check for and install signed updates. Unsigned-in testers can keep downloading from the release page with a signed-in browser. Apple Developer ID signing and notarization are separate from the Sparkle signatures.
 
-Register the fork's Microsoft application for Minecraft sign-in and obtain its CurseForge API key. Set the Actions repository variable `Launcher_MSA_CLIENT_ID` and secret `Launcher_CURSEFORGE_API_KEY` before building for players. Local CMake builds accept those environment variables on initial configuration, or explicit `-DLauncher_MSA_CLIENT_ID=...` and `-DLauncher_CURSEFORGE_API_KEY=...`. Upstream's client identifiers are excluded from these builds. Modrinth browsing is available independently.
+Register the fork's Microsoft application for Minecraft sign-in and obtain its CurseForge API key. Set the Actions repository variable `LAUNCHER_MSA_CLIENT_ID` and secret `LAUNCHER_CURSEFORGE_API_KEY` before building for players. Pull request and merge queue builds omit the CurseForge credential. Local CMake builds accept the case-sensitive environment variables `Launcher_MSA_CLIENT_ID` and `Launcher_CURSEFORGE_API_KEY` on initial configuration, or explicit `-DLauncher_MSA_CLIENT_ID=...` and `-DLauncher_CURSEFORGE_API_KEY=...`. Upstream's client identifiers are excluded from these builds. Modrinth browsing is available independently.
 
 ## Publishing a pack
 
-The default distribution origin is a **separate, anonymously readable** GitHub repository named `The-Blue-Goose/blue-goose-packs`. The launcher source stays private. No distribution repository or pack content is created by this fork. Until a pack is published its detail page shows that it is awaiting a server release. Clients do not need GitHub credentials.
+The default distribution origin is a **separate, anonymously readable** GitHub repository named `The-Blue-Goose/blue-goose-packs`. The launcher source stays private. No distribution repository or pack content is created by this fork. Until a pack is published its detail page shows that it is awaiting a server release. Clients do not need GitHub credentials for pack updates.
 
 | Pack | Directory and channel ID |
 | --- | --- |
@@ -35,7 +35,7 @@ The default distribution origin is a **separate, anonymously readable** GitHub r
 
 1. In the pack repository, commit the packwiz project under its directory above. Its root must contain `pack.toml` and the index. Set the actual Minecraft version and at most one of Fabric, Forge, NeoForge or Quilt in `[versions]`. Run `packwiz refresh` and push all tracked pack files. Record the **full 40-character commit SHA**.
 2. During server maintenance, install the server side of that **exact commit** and the matching Minecraft/server loader. From the server game directory, use the bundled installer with `java -cp packwiz-installer.jar link.infra.packwiz.installer.Main -g -s server https://raw.githubusercontent.com/The-Blue-Goose/blue-goose-packs/COMMIT/PACK-ID/pack.toml` (substitute both uppercase placeholders). Keep saves and player-specific options outside the managed pack index.
-3. On the pack repository's **live** branch, publish a plain text file at the root named `PACK-ID.txt`. Its entire content is the deployed SHA followed by a newline. Switch the pointer only after verifying the server. To roll back, restore the server and publish the matching earlier SHA. The launcher requests a fresh live pointer on every check and reads pack files from the immutable commit. Server-side version checks are needed if the server must reject stale or modified clients.
+3. On the pack repository's **live** branch, publish a plain text file at the root named `PACK-ID.txt`. Its entire content is the deployed SHA followed by a newline. Switch the pointer only after verifying the server. To roll back, restore the server and publish the matching earlier SHA. The launcher requests a fresh live pointer on every check. It can reuse the last valid manifest in memory for that exact commit. The installer still verifies the client files on each launch. Server-side version checks are needed if the server must reject stale or modified clients.
 4. Open the pack page and select **Update and play**. The launcher reads the channel and pinned manifest before each official launch, sets the required Minecraft/loader components before Java selection, and runs the bundled packwiz installer with the client side after Java is ready. An unavailable channel, invalid manifest or installer failure stops the launch. Players can retry after a failed update.
 
 Packwiz downloads and removes files it manages. Its headless installer enables optional files on first install. Personal additions outside its index can remain in an instance. The release pointer represents the operator's deployed revision. Running clients update on their next launch.

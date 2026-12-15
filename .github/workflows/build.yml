@@ -69,11 +69,10 @@ jobs:
     env:
       ARTIFACT_NAME: ${{ matrix.platform }}-Qt6
       BUILD_PLATFORM: Blue Goose
-      Launcher_MSA_CLIENT_ID: ${{ vars.Launcher_MSA_CLIENT_ID }}
-      Launcher_CURSEFORGE_API_KEY: ${{ secrets.Launcher_CURSEFORGE_API_KEY }}
+      Launcher_MSA_CLIENT_ID: ${{ vars.LAUNCHER_MSA_CLIENT_ID }}
       BUILD_TYPE: ${{ inputs.build-type || 'Debug' }}
       CMAKE_PRESET: ci
-      QT_VERSION: 6.11.2
+      QT_VERSION: 6.11.3
 
       CMAKE_OSX_ARCHITECTURES: x86_64;arm64
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.platform == 'macOS' && '13.0' || '' }}
@@ -86,6 +85,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           submodules: true
 
       - name: Setup dependencies
@@ -124,10 +124,14 @@ jobs:
 
       - name: Configure project
         env:
+          Launcher_CURSEFORGE_API_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.LAUNCHER_CURSEFORGE_API_KEY || '' }}
           SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED25519_PUBLIC_KEY }}
           PREVIEW_VERSION: ${{ inputs.preview-version }}
           RELEASE_REPOSITORY: ${{ github.repository }}
         run: |
+          if [[ -z "$Launcher_CURSEFORGE_API_KEY" ]]; then
+            echo "CurseForge API access is disabled for this build. Trusted builds read LAUNCHER_CURSEFORGE_API_KEY from Actions secrets." >> "$GITHUB_STEP_SUMMARY"
+          fi
           updater_options=()
           if [[ "$RUNNER_OS" == macOS && -n "$PREVIEW_VERSION" ]]; then
             [[ "$PREVIEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && -n "$SPARKLE_PUBLIC_KEY" ]]
