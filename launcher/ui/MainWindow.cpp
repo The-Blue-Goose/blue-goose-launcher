@@ -155,7 +155,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->setupUi(this);
     resize(1000, 780);
 
-    setWindowIcon(APPLICATION->logo());
+    auto refreshIcon = [this] { setWindowIcon(Application::logo()); };
+    connect(APPLICATION->themeManager(), &ThemeManager::appearanceChanged, this, refreshIcon);
+    refreshIcon();
     setWindowTitle(APPLICATION->applicationDisplayName());
 #ifndef QT_NO_ACCESSIBILITY
     setAccessibleName(BuildConfig.LAUNCHER_DISPLAYNAME);

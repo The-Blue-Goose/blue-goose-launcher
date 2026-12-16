@@ -221,6 +221,15 @@ class PackRow final : public QAbstractButton {
     QPixmap m_image;
 };
 
+QLabel* launcherLogo(int size)
+{
+    auto* logo = new QLabel;
+    auto refresh = [logo, size] { logo->setPixmap(Application::logo().pixmap(size, size)); };
+    QObject::connect(APPLICATION->themeManager(), &ThemeManager::appearanceChanged, logo, refresh);
+    refresh();
+    return logo;
+}
+
 QLabel* label(QString text, const char* style)
 {
     auto* result = new QLabel(std::move(text));
@@ -270,9 +279,7 @@ PackHome::PackHome(QWidget* parent) : QWidget(parent)
     auto* nav = new QHBoxLayout;
     nav->setSpacing(8);
     nav->setContentsMargins(22, 12, 22, 12);
-    auto* logo = new QLabel;
-    logo->setPixmap(QIcon(":/io.github.TheBlueGoose.BlueGooseLauncher.svg").pixmap(36, 36));
-    nav->addWidget(logo);
+    nav->addWidget(launcherLogo(36));
     nav->addWidget(label("Blue Goose", "font-size: 20px; font-weight: bold;"));
     nav->addStretch();
     m_repos = button(tr("Repos"));
@@ -881,9 +888,7 @@ void PackHome::render(bool detail)
         auto* content = new QVBoxLayout(panel);
         content->setContentsMargins(36, 36, 36, 36);
         content->addStretch();
-        auto* brand = new QLabel;
-        brand->setPixmap(QIcon(":/io.github.TheBlueGoose.BlueGooseLauncher.svg").pixmap(80, 80));
-        content->addWidget(brand);
+        content->addWidget(launcherLogo(80));
         content->addWidget(label(m_hidden.isEmpty() ? tr("Bring your packs to Blue Goose") : tr("All your packs are hidden"),
                                  "color: white; font-size: 28px; font-weight: bold;"));
         content->addWidget(label(m_hidden.isEmpty() ? tr("Browse modpacks, drop a collection, or follow a repo.")

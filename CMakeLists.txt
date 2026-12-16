@@ -472,6 +472,7 @@ if(UNIX AND APPLE)
             set(ASSETS_OUT_DIR "${CMAKE_BINARY_DIR}/program_info")
             set(GENERATED_ASSETS_CAR "${ASSETS_OUT_DIR}/Assets.car")
             set(ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${Launcher_Branding_MAC_ICON}")
+            file(GLOB ICON_LAYERS CONFIGURE_DEPENDS "${ICON_SOURCE}/Assets/*")
 
             add_custom_command(
                 OUTPUT "${GENERATED_ASSETS_CAR}"
@@ -483,7 +484,7 @@ if(UNIX AND APPLE)
                         --target-device mac
                         --minimum-deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
                         --platform macosx
-                DEPENDS "${ICON_SOURCE}"
+                DEPENDS "${ICON_SOURCE}/icon.json" ${ICON_LAYERS}
                 COMMENT "Compiling asset catalog (${ICON_SOURCE})"
                 VERBATIM
             )

@@ -39,6 +39,7 @@
 #include "BuildConfig.h"
 #include "Markdown.h"
 #include "StringUtils.h"
+#include "ui/themes/ThemeManager.h"
 #include "ui_AboutDialog.h"
 
 #include <net/NetJob.h>
@@ -89,7 +90,9 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent), ui(new Ui::AboutDia
 
     ui->urlLabel->setOpenExternalLinks(true);
 
-    ui->icon->setPixmap(APPLICATION->logo().pixmap(64));
+    auto refreshIcon = [this] { ui->icon->setPixmap(Application::logo().pixmap(64)); };
+    connect(APPLICATION->themeManager(), &ThemeManager::appearanceChanged, this, refreshIcon);
+    refreshIcon();
     ui->title->setText(launcherName);
 
     ui->versionLabel->setText(tr("%1 (Prism Launcher %2)").arg(BuildConfig.printableVersionString(), BuildConfig.PRISM_VERSION));

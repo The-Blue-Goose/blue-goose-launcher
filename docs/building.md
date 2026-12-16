@@ -32,6 +32,14 @@ Public builds omit the shared CurseForge key. Players can enter their own in **S
 
 Local CMake builds accept the case-sensitive environment variables `Launcher_MSA_CLIENT_ID` and `Launcher_CURSEFORGE_API_KEY` on initial configuration. Use a clean build tree or explicitly clear `-DLauncher_CURSEFORGE_API_KEY:STRING=` when switching to a distributable build. Do not commit credentials or build caches.
 
+## Launcher icon
+
+Use the **Ripple** pixel goose for Blue Goose Launcher. Keep the gold star and cyan water on the same borderless blue gradient across platforms.
+
+- The [default SVG](../program_info/io.github.TheBlueGoose.BlueGooseLauncher.svg) and [dark SVG](../program_info/bluegoose-dark.svg) supply the Qt interface. The window, Home and About dialog follow the active palette. Switch between Blue Goose Light and Blue Goose Dark with Home open to check the change.
+- Windows uses `program_info/bluegoose.ico`. Linux installs the default SVG and the 256-pixel PNG. Both use the flat artwork. Keep the bundled [launcher symbol](../launcher/resources/multimc/scalable/launcher.svg) in sync with the default SVG.
+- [BlueGooseLauncher.icon](../program_info/BlueGooseLauncher.icon) contains separate goose, star and ripple layers. Xcode 26 and later compile the default and dark background gradients for macOS. The system adds its own mask. Keep `program_info/bluegoose.icns` as the static fallback.
+
 ## Working on the library
 
 - [PackHome](../launcher/bluegoose/PackHome.cpp) owns navigation, drops, review, export and the star. [Artwork](../launcher/bluegoose/Artwork.cpp) keeps personal layer choices outside the collection.

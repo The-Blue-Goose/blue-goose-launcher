@@ -10,7 +10,10 @@ Blue Goose is a desktop launcher for **Minecraft Java Edition** on macOS, Window
 
 **0.2.0 preview guide.** This guide covers the current source. Check [Releases](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) for published builds and changelogs. The 0.1.x entries retain their release notes and source archives. Their installers have been retired. See the [release checklist](docs/0.2.0.md) and [build guide](docs/building.md) for testing and packaging.
 
-![A new Blue Goose library on macOS with Add packs and Follow repo](docs/images/welcome.webp)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/welcome-light.webp">
+  <img src="docs/images/welcome.webp" alt="A fresh Blue Goose library on macOS with Add packs and Follow repo">
+</picture>
 
 ## Try the library in two minutes
 

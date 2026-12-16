@@ -1538,6 +1538,9 @@ JavaInstallList* Application::javalist()
 
 QIcon Application::logo()
 {
+    const auto palette = QApplication::palette();
+    if (palette.window().color().lightness() < palette.windowText().color().lightness())
+        return QIcon(QStringLiteral(":/bluegoose-dark.svg"));
     return QIcon(":/" + BuildConfig.LAUNCHER_SVGFILENAME);
 }
 
