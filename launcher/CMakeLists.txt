@@ -808,6 +808,8 @@ SET(LAUNCHER_SOURCES
     # GUI - windows
     ui/MainWindow.h
     bluegoose/Collection.cpp
+    bluegoose/Library.cpp
+    bluegoose/Repositories.cpp
     bluegoose/Fetch.cpp
     bluegoose/Artwork.cpp
     bluegoose/OfficialPack.cpp

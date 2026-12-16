@@ -23,6 +23,7 @@ struct Collection {
     QString id = "library", name = "My packs";
     QList<Pack> entries;
     QByteArray encode() const;
+    QString readObject(const QJsonObject& root, bool local);
     QString parse(const QByteArray& bytes);
     void merge(const Pack& pack);
     QString load(const QString& filename);

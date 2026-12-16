@@ -5,12 +5,12 @@ Blue Goose is a desktop launcher for **Minecraft Java Edition** on macOS, Window
 ## Who it’s for
 
 - **Players** can keep a favorite pack front and center, choose a different cover for each installation and still use Prism’s full instance editor.
-- **Friends and server owners** can share one small file containing the packs they play together. Each entry points to its own update source, so a patch doesn’t require another copy of the launcher.
+- **Friends and server owners** can share one small file or a [repo link](#follow-a-modpack-repo) that automatically lists new packs. Each entry points to its own update source, so a patch doesn’t require another copy of the launcher.
 - **Pack authors** can keep their existing packwiz project and host it on a web server they control. Blue Goose supplies the display name, artwork and links. Packwiz describes the game version, loader, mods and configuration.
 
 **0.2.0 is in development.** This guide covers the current source. Older [preview downloads](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) have a different library. See the [release checklist](docs/0.2.0.md) and [build guide](docs/building.md) for testing and packaging.
 
-![A new Blue Goose library on macOS with Add packs, Prism library, Accounts and Settings](docs/images/welcome.webp)
+![A new Blue Goose library on macOS with Add packs and Follow repo](docs/images/welcome.webp)
 
 ## Try the library in two minutes
 
@@ -46,7 +46,55 @@ These are fictional addresses. Replace the host and paths with yours. Paste a UR
 
 Blue Goose adds the full ID as `#pack=<id>` on exported update links and strips it before requesting the file. A hosted collection link with this suffix must match exactly one entry. A bare manifest or channel carries no artwork. Without a fragment or an explicit ID, the launcher uses the lowercased parent folder when valid, otherwise a deterministic `pack-` ID with 12 hexadecimal digits. Supply an ID explicitly to keep links predictable.
 
-**Collection membership is a snapshot.** Import the file or link again to pick up title, server, artwork or list changes. Review marks existing and changed entries. The same ID and update source refresh the same entry, even across lists. Changing the source URL or type creates a separate entry. Preview entries match by ID alone. Omitting a pack from a later list leaves the player’s copy in place. Updates to the actual pack are checked at launch independently of the list.
+## Follow a modpack repo
+
+A **repo** is a collection at a stable web address. Share the link once. When you add a new pack, followers see it in **My packs** and choose whether to install it. The repo supplies names, artwork and server addresses. Each pack’s own `pack.toml` or `live.json` supplies game updates, including when the repo itself is temporarily offline.
+
+### For players
+
+1. Open **Repos**, paste the link and choose **Follow repo…**. A new library also has a **Follow repo…** shortcut. Check the resolved file address and the update host for each pack.
+2. Keep **Follow this repo** checked. Clear the checkboxes for any new packs you want hidden. Confirm with **Follow repo**. No game or mod installation runs during refresh.
+3. Open a dimmed **Not installed** row and choose **Install and play**. Review the publisher prompt first. After installation, use **Update and play**, or **Join** if the author specified a server.
+4. To check immediately, choose **Repos → Refresh all**. The list also refreshes at startup and hourly while the launcher is open. Open **Repos** to see changes or errors. **Copy link** copies the resolved index URL for a friend.
+
+**Keep a one-time copy instead.** Drag in a local collection or import a hosted one with the follow box cleared. Reimport it to pick up future list changes. Links ending in `#pack=<id>` import just the specified entry. For a subscription, use the full list URL without that suffix.
+
+### For publishers
+
+The same [schema 1 file](#collection-format) works as an export, a snapshot and a repo. To try the flow before hosting any game files, use [preview.json](docs/examples/preview.json). The entries use `"source": null` and are safe to browse without installing anything.
+
+| Where you host it | What you send |
+| --- | --- |
+| A public GitHub repository with `bluegoose.json` at the root of its default branch | `https://github.com/OWNER/REPO` |
+| A file on a specific GitHub branch | `https://raw.githubusercontent.com/OWNER/REPO/main/club/list.json` |
+| GitHub Pages or another static HTTPS host | `https://packs.example.org/club/collection.json` |
+
+The GitHub shortcut resolves to `https://raw.githubusercontent.com/OWNER/REPO/HEAD/bluegoose.json`. Use a direct file URL for other locations. A GitHub browser page containing `/blob/`, a private repository requiring sign-in or a link to a folder won’t provide a usable index. Pick a branch or a stable address for a changing repo. A commit-pinned index will stay at that revision.
+
+1. Create the list through **Export packs…** or edit the [example collection](docs/examples/collection.json). Keep its root `id` stable. Each entry needs a distinct pack ID within that repo. When exporting again, reuse the collection name or preserve the original ID in the file.
+2. Publish the full packwiz trees and creator artwork first. Put the list at the shared address. Verify that it returns raw JSON when signed out.
+3. To publish another pack, append an entry to `packs` and replace the list at the same address. To rename a pack or update its artwork, keep its ID and update link unchanged. Use a new URL when the image bytes change.
+4. To ship a patch, update the packwiz project behind the stable manifest URL or move its [release channel](#coordinate-updates-with-a-server). You only need to republish the list if the listing itself changes. For a test, use **Refresh all** on a second profile after the host has finished publishing.
+
+### Hide, uninstall or stop following
+
+| Action | What happens |
+| --- | --- |
+| **Hide pack** on the detail page or right-click menu | Hides the entry on Blue Goose home. Installed files and the Prism instance remain available. The star and custom artwork survive. |
+| **Hidden packs** | Check any entries and choose **Show selected**, or choose **Show all**. This section appears whenever there is a hidden entry, even if the entire library is hidden. |
+| **Uninstall…** on a managed pack | After confirmation, moves its instance to the system Trash and keeps the listing. Reinstalling creates a fresh instance. Close the game and its editor first. Regular Prism instances stay under Prism’s own controls. |
+| **Repos → Unfollow…** | Stops future list checks and keeps all entries and their individual update links, including hidden entries. |
+| **Remove from library** | Removes an uninstalled entry that no followed repo lists. Use Hide for an entry that is still listed. |
+
+**Back up your worlds before uninstalling.** The entire instance goes to Trash, including saves, screenshots, settings and additional mods. Reinstallation does not restore those files. If the system cannot move the instance to Trash, Blue Goose stops. Use **Hide pack** if you only want it off your home screen.
+
+### What happens when a repo changes
+
+- Matching uses the full pack ID and update source, including its type. The same pair appears once. When two repos share it, the first repo followed supplies its display information. Preview-only entries match by ID alone.
+- A rename, artwork revision or changed server address updates the listing. Your personal artwork choices, star and hidden state stay local. Hidden entries stay out of **Export packs…** until restored.
+- If an entry disappears, its saved reference stays in the library. A different update URL or source type creates a separate entry. An existing installation never silently changes its download source. A retained link still depends on its publisher keeping that address live.
+- A failed request, malformed file, duplicate pack ID, unexpected root ID or invalid update link leaves the last good list intact. **Repos !** flags a failed check. Inspect the address, fix the index and refresh again. If a publisher intentionally changed the collection ID, verify the change before unfollowing and following again.
+- A profile can follow up to 16 repo URLs. Two repo checks can run at once. The combined saved library supports 1,024 entries and 12 MiB, separate from ordinary Prism instances. Each published file is limited to 256 entries and 1 MiB.
 
 ## Artwork and appearance
 
@@ -96,8 +144,8 @@ Use UTF-8 JSON in a `.json` or `.bluegoose` file. Reserve the filename `live.jso
 
 | Field | Rules |
 | --- | --- |
-| Root `schema`, `id`, `name`, `packs` | All required. Use integer `1`, a collection ID, a name and an array of 1–256 objects. The collection and saved library each have a 1 MiB limit. |
-| Collection and pack `id` | 1–64 lowercase ASCII letters, digits or hyphens, starting with a letter or digit. Use distinct pack IDs for shareable single-entry links. |
+| Root `schema`, `id`, `name`, `packs` | All required. Use integer `1`, a collection ID, a name and an array of 1–256 objects. The collection file can be up to 1 MiB. |
+| Collection and pack `id` | 1–64 lowercase ASCII letters, digits or hyphens, starting with a letter or digit. Followed repos require unique pack IDs. Single-entry links must identify exactly one pack. |
 | Collection and pack `name` | Required, nonblank plain text up to 120 characters. |
 | Pack `source` | Required. Use exactly one `manifest` pointing to `pack.toml`, one `channel` pointing to `live.json`, or `null` for a preview. If present, the link fragment must match the entry ID. |
 | `description` | Optional plain text on the detail page, up to 600 characters. |
@@ -134,7 +182,7 @@ Use a stable `live.json` URL for each pack. The channel points at a versioned ma
 1. Publish an immutable release directory. Compute the lowercase SHA-256 of the exact served `pack.toml` bytes with `shasum -a 256 pack.toml` on macOS, `sha256sum pack.toml` on Linux or `(Get-FileHash pack.toml -Algorithm SHA256).Hash.ToLowerInvariant()` in PowerShell.
 2. Test a new client and a staging server against that release using the correct packwiz side. Back up the live world, deploy the server and verify it with authentication enabled.
 3. Replace `live.json` last. Its required fields are a nonblank `revision` of up to 80 characters, the direct `manifest` URL and the 64-character lowercase `sha256`. The optional `id` must match the pack. Maximum sizes are 64 KiB for the channel and 1 MiB for the manifest.
-4. Open the pack and use **Check again**. **Update and play** and **Join** use the normal account flow. Join passes the configured server address to Minecraft. The launcher reads the publisher’s channel, so the operator is responsible for keeping it aligned with the running server.
+4. Open the pack and use **Check again**. **Install and play**, **Update and play** and **Join** use the normal account flow. Join passes the configured server address to Minecraft. The launcher reads the publisher’s channel, so the operator is responsible for keeping it aligned with the running server.
 
 On first install, Blue Goose asks you to trust the publisher and creates a Prism instance in **Blue Goose**. At launch it checks the source, synchronizes Minecraft and loader components, runs the bundled packwiz installer for the client and checks the manifest again. A fetch failure, digest mismatch, installer error or changed release interrupts the launch. **Manage mods** opens the Prism editor after the instance exists.
 
@@ -143,7 +191,7 @@ On first install, Blue Goose asks you to trust the publisher and creates a Prism
 ## Troubleshooting and development
 
 - **No gallery** — Check the project ID, provider availability and build credentials. You can always choose a local image. Other Prism providers retain their normal import paths.
-- **Library will not open** — Back up the launcher data folder. Inspect `bluegoose-library.json` against the format above. The star lives in `bluegoose-home.ini` and personal choices in `pack-art/`. Keep these local. Use **Export packs…** to share.
+- **Library will not open** — Back up the launcher data folder. The private `bluegoose-library.json` stores entries, followed addresses and hidden choices. A local profile may contain extra fields that are invalid in a shared collection. Restore a known-good backup if the file is damaged. The star lives in `bluegoose-home.ini` and personal choices in `pack-art/`. Keep these local. Use **Export packs…** to share.
 - **Sign-in** — Authenticated play requires a Microsoft account with access to Minecraft Java Edition. The last live browser redirect succeeded, but Minecraft Services returned HTTP 403 during token exchange. End-to-end sign-in, multiplayer and live provider downloads still require verification.
 - **Contributing** — Start with [building and provider configuration](docs/building.md), [0.2.0 work and release checks](docs/0.2.0.md), the [collection reader](launcher/bluegoose/Collection.cpp) and [tests](tests/BlueGooseRelease_test.cpp).
 

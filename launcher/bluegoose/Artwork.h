@@ -9,6 +9,8 @@ struct GalleryImage {
 };
 QList<GalleryImage> galleryImages(const QString& provider, const QByteArray& bytes);
 QString artPath(const Pack& pack, bool logo = false);
-void loadDefaults(const QList<Pack>& packs, QObject* owner, std::function<void(int)> refresh);
+// Only request a row once it is visible. A featured row also needs its logo.
+using RequestArt = std::function<void(int row, bool featured)>;
+RequestArt artworkLoader(const QList<Pack>& packs, QObject* owner, std::function<void(int)> refresh);
 bool editArtwork(const Pack& pack, QWidget* parent);
 }  // namespace BlueGoose

@@ -196,12 +196,18 @@ QString Collection::parse(const QByteArray& bytes)
 {
     if (bytes.size() > maxBytes)
         return QObject::tr("Collection exceeds 1 MiB.");
-    const auto root = QJsonDocument::fromJson(bytes).object();
+    return readObject(QJsonDocument::fromJson(bytes).object(), false);
+}
+
+QString Collection::readObject(const QJsonObject& root, bool local)
+{
     if (!fields(root, { "schema", "id", "name", "packs" }) || root["schema"].toInt() != 1 || !validId(root["id"].toString()) ||
         !plain(root["name"].toString(), 120))
         return QObject::tr("Expected a Blue Goose schema 1 collection with an ID and name.");
     const auto array = root["packs"].toArray();
-    if (array.isEmpty() || array.size() > maxEntries)
+    if (!root["packs"].isArray() || (local && array.size() > 1024))
+        return QObject::tr("Expected a pack list with up to 1,024 saved entries.");
+    if (!local && (array.isEmpty() || array.size() > maxEntries))
         return QObject::tr("A collection must contain 1–256 packs.");
     Collection next{ root["id"].toString(), root["name"].toString(), {} };
     QSet<QString> seen;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "PackHome.h"
+#include <QCheckBox>
 #include <QClipboard>
 #include <QDialogButtonBox>
 #include <QDragEnterEvent>
@@ -14,6 +15,7 @@
 #include "Application.h"
 #include "Artwork.h"
 #include "Fetch.h"
+#include "InstanceList.h"
 #include "OfficialPack.h"
 #include "minecraft/MinecraftInstance.h"
 #include "minecraft/launch/MinecraftTarget.h"
@@ -150,11 +152,12 @@ class PackRow final : public QAbstractButton {
         m_image = imageFor(m_pack, false, true);
         update();
     }
-    explicit PackRow(const Pack& pack) : m_pack(pack)
+    std::function<void()> firstPaint;
+    PackRow(const Pack& pack, QString source, bool available) : m_pack(pack), m_source(std::move(source)), m_available(available)
     {
-        refresh();
         setText(pack.title);
-        setAccessibleDescription(pack.genre());
+        setAccessibleDescription(m_source);
+        setToolTip(m_source.toHtmlEscaped());
         setFocusPolicy(Qt::StrongFocus);
         setCursor(Qt::PointingHandCursor);
         setMinimumHeight(72);
@@ -164,6 +167,11 @@ class PackRow final : public QAbstractButton {
    protected:
     void paintEvent(QPaintEvent*) override
     {
+        if (firstPaint) {
+            auto request = std::exchange(firstPaint, {});
+            m_image = imageFor(m_pack, false, true);
+            request();
+        }
         QPainter p(this);
         p.setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
         const auto colors = QApplication::palette();
@@ -176,6 +184,8 @@ class PackRow final : public QAbstractButton {
         path.addRoundedRect(thumb, 5, 5);
         p.setClipPath(path);
         p.fillRect(thumb, QColor("#174766"));
+        if (m_available)
+            p.setOpacity(.48);
         cover(p, thumb, m_image);
         if (m_image.isNull()) {
             p.setPen(Qt::white);
@@ -183,22 +193,31 @@ class PackRow final : public QAbstractButton {
         }
         p.restore();
         auto font = p.font();
+        if (m_available) {
+            font.setPixelSize(12);
+            p.setFont(font);
+            p.setPen(colors.text().color());
+            p.drawText(rect().adjusted(0, 0, -38, 0), Qt::AlignRight | Qt::AlignVCenter, tr("Not installed"));
+            p.setOpacity(.68);
+        }
+        const int space = width() - 151 - (m_available ? 18 + p.fontMetrics().horizontalAdvance(tr("Not installed")) : 0);
         font.setPixelSize(16);
         font.setBold(true);
         p.setFont(font);
         p.setPen(colors.text().color());
-        p.drawText(QRect(118, 10, width() - 151, 26), Qt::AlignVCenter,
-                   p.fontMetrics().elidedText(m_pack.title, Qt::ElideRight, width() - 151));
+        p.drawText(QRect(118, 10, space, 26), Qt::AlignVCenter, p.fontMetrics().elidedText(m_pack.title, Qt::ElideRight, space));
         font.setBold(false);
         font.setPixelSize(12);
         p.setFont(font);
         p.setPen(colors.windowText().color());
-        p.drawText(QRect(118, 37, width() - 151, 22), Qt::AlignVCenter, m_pack.genre());
+        p.drawText(QRect(118, 37, space, 22), Qt::AlignVCenter, p.fontMetrics().elidedText(m_source, Qt::ElideRight, space));
         p.drawText(rect().adjusted(0, 0, -17, 0), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("→"));
     }
 
    private:
     Pack m_pack;
+    QString m_source;
+    bool m_available;
     QPixmap m_image;
 };
 
@@ -256,6 +275,27 @@ PackHome::PackHome(QWidget* parent) : QWidget(parent)
     nav->addWidget(logo);
     nav->addWidget(label("Blue Goose", "font-size: 20px; font-weight: bold;"));
     nav->addStretch();
+    m_repos = button(tr("Repos"));
+    m_repos->setAccessibleName(tr("Repos"));
+    m_repos->setToolTip(tr("Follow, refresh or manage pack repositories"));
+    nav->addWidget(m_repos);
+    connect(m_repos, &QPushButton::clicked, this, &PackHome::manageRepos);
+    connect(this, &PackHome::repoStatusChanged, this, [this] {
+        m_repos->setText(m_inFlight ? tr("Repos  …") : m_failures.isEmpty() ? tr("Repos") : tr("Repos  !"));
+    });
+    m_poll.setInterval(60 * 60 * 1000);
+    connect(&m_poll, &QTimer::timeout, this, &PackHome::refreshRepos);
+    m_redraw.setSingleShot(true);
+    m_redraw.setInterval(120);
+    connect(&m_redraw, &QTimer::timeout, this, [this] {
+        if (m_detail)
+            return;
+        if (QApplication::activePopupWidget() || QApplication::activeModalWidget()) {
+            m_redraw.start(500);
+            return;
+        }
+        reloadView(true);
+    });
     auto* classic = button(tr("Prism library"));
     auto* accounts = button(tr("Accounts"));
     auto* settings = button(tr("Settings"));
@@ -278,7 +318,13 @@ QString preferences()
     return QDir(APPLICATION->dataRoot()).filePath("bluegoose-home.ini");
 }
 
-QList<int> selectPacks(QWidget* parent, const QList<Pack>& entries, const QString& title, bool exporting, const Collection& existing = {})
+QList<int> selectPacks(QWidget* parent,
+                       const QList<Pack>& entries,
+                       const QString& title,
+                       bool exporting,
+                       const Library& existing = {},
+                       const QUrl& source = {},
+                       bool* follow = nullptr)
 {
     QDialog dialog(parent);
     dialog.setWindowTitle(title);
@@ -289,8 +335,25 @@ QList<int> selectPacks(QWidget* parent, const QList<Pack>& entries, const QStrin
                                 : QObject::tr("Select the packs to add. Existing entries with the same ID and source will be refreshed. "
                                               "No mods are installed now. Only trust publishers whose code you would run."),
                             ""));
+    QCheckBox* subscribe = nullptr;
+    if (follow && isRepoUrl(source)) {
+        auto* origin = label(source.toString(), "font-weight: bold;");
+        origin->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        layout->addWidget(origin);
+        subscribe = new QCheckBox(QObject::tr("Follow this repo and automatically list future packs"));
+        subscribe->setChecked(*follow);
+        layout->addWidget(subscribe);
+        auto* tip = label(
+            QObject::tr("Following checks this link at startup and hourly. Unchecked new packs start hidden. No automatic installs."), "");
+        tip->setVisible(*follow);
+        QObject::connect(subscribe, &QCheckBox::toggled, tip, &QWidget::setVisible);
+        layout->addWidget(tip);
+    }
     auto* list = new QListWidget;
     layout->addWidget(list);
+    QHash<QString, int> known;
+    for (int i = 0; i < existing.entries.size(); ++i)
+        known.insert(existing.entries.at(i).key(), i);
     for (const auto& p : entries) {
         QString text =
             p.title + "   /   " + p.id + "\n" + (p.updateLink().isEmpty() ? QObject::tr("Preview only") : p.updateLink().toString());
@@ -300,19 +363,27 @@ QList<int> selectPacks(QWidget* parent, const QList<Pack>& entries, const QStrin
             text += QObject::tr("\nServer — ") + p.server;
         if (!p.background.isEmpty() || !p.logo.isEmpty())
             text += QObject::tr("\nArtwork — ") + p.background.host() + " " + p.logo.host();
-        if (!exporting) {
-            const auto key = p.key();
-            auto found = std::find_if(existing.entries.cbegin(), existing.entries.cend(),
-                                      [&key](const Pack& current) { return current.key() == key; });
-            if (found != existing.entries.cend())
-                text.prepend(found->toJson() == p.toJson() ? QObject::tr("Already added — ") : QObject::tr("Update details — "));
+        const auto key = p.key();
+        const int row = known.value(key, -1);
+        if (row >= 0) {
+            if (!existing.owner(key).isEmpty())
+                text.prepend(QObject::tr("In a followed repo — "));
+            else
+                text.prepend(existing.entries.at(row).toJson() == p.toJson() ? QObject::tr("Already added — ")
+                                                                             : QObject::tr("Update details — "));
         }
         auto* item = new QListWidgetItem(text, list);
-        item->setToolTip(text);
-        item->setCheckState(exporting && entries.size() > 1 ? Qt::Unchecked : Qt::Checked);
+        item->setToolTip(text.toHtmlEscaped());
+        item->setCheckState((exporting && entries.size() > 1) || existing.hidden.contains(key) ? Qt::Unchecked : Qt::Checked);
     }
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     buttons->button(QDialogButtonBox::Ok)->setText(exporting ? QObject::tr("Export…") : QObject::tr("Add selected"));
+    if (subscribe) {
+        auto* confirm = buttons->button(QDialogButtonBox::Ok);
+        auto change = [confirm](bool on) { confirm->setText(on ? QObject::tr("Follow repo") : QObject::tr("Add selected")); };
+        QObject::connect(subscribe, &QCheckBox::toggled, confirm, change);
+        change(subscribe->isChecked());
+    }
     auto* all = buttons->addButton(QObject::tr("Select all"), QDialogButtonBox::ActionRole);
     QObject::connect(all, &QPushButton::clicked, list, [list] {
         for (int i = 0; i < list->count(); ++i)
@@ -322,7 +393,10 @@ QList<int> selectPacks(QWidget* parent, const QList<Pack>& entries, const QStrin
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     QList<int> selected;
-    if (dialog.exec() == QDialog::Accepted)
+    const bool accepted = dialog.exec() == QDialog::Accepted;
+    if (follow)
+        *follow = accepted && subscribe && subscribe->isChecked();
+    if (accepted)
         for (int i = 0; i < list->count(); ++i)
             if (list->item(i)->checkState() == Qt::Checked)
                 selected.append(i);
@@ -332,7 +406,7 @@ QList<int> selectPacks(QWidget* parent, const QList<Pack>& entries, const QStrin
 
 bool PackHome::accepts(const QUrl& url)
 {
-    const auto path = url.path().toLower();
+    const auto path = repositoryIndex(url).path().toLower();
     return (url.isLocalFile() || url.scheme() == "https") &&
            (path.endsWith(".json") || path.endsWith(".bluegoose") || (!url.isLocalFile() && path.endsWith("/pack.toml")));
 }
@@ -354,8 +428,13 @@ void PackHome::dropEvent(QDropEvent* e)
     emit archivesDropped(urls);
 }
 
-void PackHome::importUrl(QUrl url)
+void PackHome::importUrl(QUrl url, bool follow)
 {
+    const auto resolved = repositoryIndex(url);
+    if (resolved != url) {
+        url = resolved;
+        follow = true;
+    }
     Collection entry;
     QString error;
     if (url.isLocalFile()) {
@@ -384,7 +463,7 @@ void PackHome::importUrl(QUrl url)
         progress->setAttribute(Qt::WA_DeleteOnClose);
         progress->setValue(0);
         connect(progress, &QProgressDialog::canceled, progress, &QObject::deleteLater);
-        fetch(url, progress, [this, progress, only](QByteArray data, QString failure) {
+        fetch(url, progress, [this, progress, only, url, follow](QByteArray data, QString failure) {
             progress->hide();
             progress->deleteLater();
             if (progress->wasCanceled())
@@ -400,7 +479,7 @@ void PackHome::importUrl(QUrl url)
             if (!failure.isEmpty())
                 QMessageBox::warning(this, tr("Collection"), failure);
             else
-                review(remote);
+                review(remote, only.isEmpty() ? url : QUrl(), follow);
         });
         return;
     }
@@ -483,32 +562,62 @@ void PackHome::addLink()
     }
 }
 
-void PackHome::review(const Collection& incoming)
+void PackHome::review(const Collection& incoming, QUrl url, bool follow)
 {
     if (!m_error.isEmpty()) {
         QMessageBox::warning(this, tr("Library unavailable"), m_error);
         return;
     }
-    const auto selected = selectPacks(this, incoming.entries, incoming.name, false, m_library);
-    if (selected.isEmpty())
+    const auto selected = selectPacks(this, incoming.entries, incoming.name, false, m_library, url, &follow);
+    if (selected.isEmpty() && !follow)
         return;
-    Collection next = m_library;
+    auto next = m_library;
+    if (follow) {
+        if (next.indexOf(url) >= 0) {
+            QMessageBox::information(this, tr("Already following"), tr("Use Repos → Refresh all to check this repository."));
+            return;
+        }
+        RepoChanges changes;
+        const auto failure = next.apply(url, incoming, changes);
+        if (!failure.isEmpty()) {
+            QMessageBox::warning(this, tr("Cannot follow repo"), failure);
+            return;
+        }
+    }
     QList<Pack> newGalleries;
-    for (int index : selected) {
-        const auto& pack = incoming.entries.at(index);
-        const auto previousSize = next.entries.size();
-        next.merge(pack);
-        if (!pack.provider.isEmpty() && previousSize != next.entries.size())
+    QHash<QString, int> known;
+    for (int i = 0; i < m_library.entries.size(); ++i)
+        known.insert(m_library.entries.at(i).key(), i);
+    for (int i = 0; i < incoming.entries.size(); ++i) {
+        const auto& pack = incoming.entries.at(i);
+        const auto key = pack.key();
+        if (!selected.contains(i)) {
+            if (follow && !known.contains(key))
+                next.hidden.insert(key);
+            continue;
+        }
+        if (!follow) {
+            const int row = known.value(key, -1);
+            if (row < 0)
+                next.entries.append(pack);
+            else if (next.owner(key).isEmpty())
+                next.entries[row] = pack;
+        }
+        next.hidden.remove(key);
+        if (!known.contains(key) && !pack.provider.isEmpty())
             newGalleries.append(pack);
     }
-    const QString error = next.save(libraryPath());
-    if (!error.isEmpty()) {
-        QMessageBox::warning(this, tr("Cannot save library"), error);
+    if (!commitLibrary(next))
         return;
+    if (follow) {
+        m_status[url] = tr("Following · up to date");
+        m_failures.remove(url);
+        emit repoStatusChanged();
     }
     showLibrary();
-    for (const auto& pack : newGalleries)
-        customize(pack, false);
+    // A batch import should never open an entire stack of artwork dialogs.
+    if (selected.size() == 1 && !newGalleries.isEmpty())
+        customize(newGalleries.first(), false);
 }
 
 void PackHome::exportSelection()
@@ -517,6 +626,10 @@ void PackHome::exportSelection()
     const auto selected = selectPacks(this, snapshot, tr("Export packs"), true);
     if (selected.isEmpty())
         return;
+    if (selected.size() > 256) {
+        QMessageBox::information(this, tr("Export packs"), tr("Choose up to 256 packs per collection."));
+        return;
+    }
     Collection output;
     output.name = QInputDialog::getText(this, tr("Export packs"), tr("Collection name"), QLineEdit::Normal, tr("My packs")).trimmed();
     if (output.name.isEmpty())
@@ -563,19 +676,69 @@ void PackHome::exportSelection()
         QMessageBox::warning(this, tr("Export packs"), error);
 }
 
+bool PackHome::commitLibrary(const Library& next)
+{
+    const auto error = m_error.isEmpty() ? next.saveProfile(libraryPath()) : m_error;
+    if (!error.isEmpty()) {
+        QMessageBox::warning(this, tr("Cannot save library"), error);
+        return false;
+    }
+    m_library = next;
+    return true;
+}
+
 void PackHome::showLibrary()
 {
     m_library = {};
-    m_error = QFile::exists(libraryPath()) ? m_library.load(libraryPath()) : QString();
-    m_packs = homePacks(m_library);
+    m_error = QFile::exists(libraryPath()) ? m_library.loadProfile(libraryPath()) : QString();
+    reloadView();
+    if (!m_started) {
+        m_started = true;
+        m_poll.start();
+        QTimer::singleShot(0, this, &PackHome::refreshRepos);
+    }
+}
+
+void PackHome::reloadView(bool keepSelection)
+{
+    m_redraw.stop();
+    const auto current = keepSelection && m_index < m_packs.size() ? m_packs.at(m_index).key() : QString();
+    const int scroll = keepSelection ? m_scroll->verticalScrollBar()->value() : 0;
+    m_packs.clear();
+    m_hidden.clear();
+    m_installed.clear();
+    m_labels.clear();
+    for (const auto& repo : std::as_const(m_library.repos))
+        for (const auto& key : repo.keys)
+            if (!m_labels.contains(key))
+                m_labels.insert(key, repo.name);
+    const auto instances = APPLICATION->instances();
+    for (int i = 0; i < instances->count(); ++i) {
+        auto* instance = instances->at(i);
+        if (instance->getManagedPackType() == "bluegoose")
+            m_installed.insert(instance->getManagedPackID());
+    }
     m_star = QSettings(preferences(), QSettings::IniFormat).value("star").toString();
-    for (int i = 0; i < m_packs.size(); ++i)
-        if (m_packs[i].key() == m_star) {
-            m_packs.move(i, 0);
-            break;
-        }
+    const auto packs = homePacks(m_library);
+    for (const auto& pack : packs) {
+        const auto key = pack.key();
+        if (m_library.hidden.contains(key))
+            m_hidden.append(pack);
+        else if (key == m_star)
+            m_packs.prepend(pack);
+        else
+            m_packs.append(pack);
+    }
     m_index = 0;
+    if (!current.isEmpty())
+        for (int i = 0; i < m_packs.size(); ++i)
+            if (m_packs.at(i).key() == current) {
+                m_index = i;
+                break;
+            }
     render(false);
+    if (scroll)
+        m_scroll->verticalScrollBar()->setValue(scroll);
 }
 
 void PackHome::star(const Pack& pack)
@@ -595,12 +758,18 @@ void PackHome::showMenu(Pack pack, QPoint position, bool detail)
     QMenu menu(this);
     auto* favorite = menu.addAction(pack.key() == m_star ? tr("Unstar") : tr("Star this pack"));
     auto* artwork = menu.addAction(tr("Edit artwork…"));
+    auto* hide = menu.addAction(tr("Hide pack"));
     QAction* copy = nullptr;
     if (!pack.updateLink().isEmpty())
         copy = menu.addAction(tr("Copy update link"));
     QAction* remove = nullptr;
-    if (pack.portable() && !installed(pack))
-        remove = menu.addAction(tr("Remove from library"));
+    QAction* uninstallAction = nullptr;
+    if (pack.portable()) {
+        if (installed(pack) && !pack.updateLink().isEmpty())
+            uninstallAction = menu.addAction(tr("Uninstall…"));
+        else if (!installed(pack) && m_library.owner(pack.key()).isEmpty())
+            remove = menu.addAction(tr("Remove from library"));
+    }
     auto* selected = menu.exec(position);
     if (!selected)
         return;
@@ -610,28 +779,34 @@ void PackHome::showMenu(Pack pack, QPoint position, bool detail)
     }
     if (selected == artwork)
         customize(pack, detail);
-    if (selected == remove) {
+    if (selected == hide)
+        return hidePack(pack);
+    if (selected == uninstallAction)
+        return uninstall(pack);
+    if (selected == remove && !installed(pack) && m_library.owner(pack.key()).isEmpty()) {
         auto next = m_library;
         next.entries.removeIf([&](const Pack& p) { return pack.key() == p.key(); });
-        if (next.entries.isEmpty()) {
-            if (!QFile::remove(libraryPath())) {
-                QMessageBox::warning(this, tr("Cannot remove pack"), tr("Unable to save the library."));
-                return;
-            }
-        } else if (const auto error = next.save(libraryPath()); !error.isEmpty()) {
-            QMessageBox::warning(this, tr("Cannot remove pack"), error);
+        if (!commitLibrary(next))
             return;
-        }
         if (m_star == pack.key())
             QSettings(preferences(), QSettings::IniFormat).remove("star");
-        return showLibrary();
+        return reloadView();
     }
     if (selected == copy)
         QApplication::clipboard()->setText(pack.updateLink().toString(QUrl::FullyEncoded));
 }
 
+QString PackHome::sourceLabel(const Pack& pack) const
+{
+    auto source = m_labels.value(pack.key());
+    if (source.isEmpty())
+        return pack.genre();
+    return source + "  ·  " + pack.genre();
+}
+
 void PackHome::render(bool detail)
 {
+    m_detail = detail;
     // Cancel old page callbacks before rebuilding, even if a nested dialog processes events.
     if (auto* old = m_scroll->takeWidget()) {
         old->setObjectName("retired");
@@ -665,6 +840,13 @@ void PackHome::render(bool detail)
         connect(add, &QPushButton::clicked, this, &PackHome::addLink);
         connect(share, &QPushButton::clicked, this, &PackHome::exportSelection);
     }
+    if (!detail && !m_hidden.isEmpty()) {
+        if (m_packs.isEmpty())
+            header->addStretch();
+        auto* hidden = button(tr("Hidden packs (%1)").arg(m_hidden.size()));
+        header->addWidget(hidden);
+        connect(hidden, &QPushButton::clicked, this, &PackHome::hiddenPacks);
+    }
     if (m_packs.isEmpty()) {
         auto* panel = new Landscape(Pack{});
         auto* content = new QVBoxLayout(panel);
@@ -673,12 +855,20 @@ void PackHome::render(bool detail)
         auto* brand = new QLabel;
         brand->setPixmap(QIcon(":/io.github.TheBlueGoose.BlueGooseLauncher.svg").pixmap(80, 80));
         content->addWidget(brand);
-        content->addWidget(label(tr("Bring your packs to Blue Goose"), "color: white; font-size: 28px; font-weight: bold;"));
-        content->addWidget(label(tr("Drop a collection here, paste a packwiz link, or create an instance in the Prism library."),
+        content->addWidget(label(m_hidden.isEmpty() ? tr("Bring your packs to Blue Goose") : tr("All your packs are hidden"),
+                                 "color: white; font-size: 28px; font-weight: bold;"));
+        content->addWidget(label(m_hidden.isEmpty() ? tr("Drop a collection, follow a repo, or create an instance in the Prism library.")
+                                                    : tr("Open Hidden packs to bring them back, or add a new pack."),
                                  "color: #cdedff; font-size: 15px;"));
         content->addSpacing(12);
         auto* add = button(tr("Add packs"), true);
-        content->addWidget(add, 0, Qt::AlignLeft);
+        auto* options = new QHBoxLayout;
+        options->addWidget(add);
+        auto* repo = button(tr("Follow repo…"));
+        options->addWidget(repo);
+        options->addStretch();
+        content->addLayout(options);
+        connect(repo, &QPushButton::clicked, this, &PackHome::manageRepos);
         connect(add, &QPushButton::clicked, this, &PackHome::addLink);
         content->addSpacing(22);
         layout->addWidget(panel, 1);
@@ -693,8 +883,12 @@ void PackHome::render(bool detail)
     overlay->setContentsMargins(22, 16, 22, 16);
     auto* top = new QHBoxLayout;
     auto* genre = label(pack.genre(), "color: #cff5ff; font-size: 13px; font-weight: bold;");
-    top->addWidget(genre);
-    top->addStretch();
+    top->addWidget(genre, 1);
+    if (detail) {
+        auto* hide = button(tr("Hide pack"));
+        top->addWidget(hide);
+        connect(hide, &QPushButton::clicked, body, [this, pack] { hidePack(pack); });
+    }
     auto* art = button(tr("Artwork…"));
     top->addWidget(art);
     auto* favorite = button({});
@@ -710,7 +904,7 @@ void PackHome::render(bool detail)
         const auto& current = m_packs.at(m_index);
         hero->setPack(current);
         logo->setPack(current);
-        genre->setText(current.genre());
+        genre->setText(sourceLabel(current));
         const bool pinned = m_star == current.key();
         favorite->setText(pinned ? tr("★ Starred") : tr("☆ Star"));
         favorite->setChecked(pinned);
@@ -722,6 +916,32 @@ void PackHome::render(bool detail)
     hero->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(hero, &QWidget::customContextMenuRequested, body,
             [this, hero, detail](QPoint pos) { showMenu(m_packs.at(m_index), hero->mapToGlobal(pos), detail); });
+    QList<PackRow*> rows;
+    if (!detail) {
+        for (int i = 0; i < m_packs.size(); ++i) {
+            const auto& entry = m_packs.at(i);
+            auto* row = new PackRow(entry, sourceLabel(entry),
+                                    entry.portable() && !entry.updateLink().isEmpty() && !m_installed.contains(entry.key()));
+
+            row->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(row, &QWidget::customContextMenuRequested, body,
+                    [this, row, entry](QPoint pos) { showMenu(entry, row->mapToGlobal(pos), false); });
+            connect(row, &QAbstractButton::clicked, body, [this, i] {
+                m_index = i;
+                render(true);
+            });
+            rows.append(row);
+        }
+    }
+    auto requestArt = artworkLoader(m_packs, body, [this, rows, updateHero](int i) {
+        if (!rows.isEmpty())
+            rows.at(i)->refresh();
+        if (i == m_index)
+            updateHero();
+    });
+    requestArt(m_index, true);
+    for (int i = 0; i < rows.size(); ++i)
+        rows.at(i)->firstPaint = [requestArt, i] { requestArt(i, false); };
     if (!detail) {
         auto* controls = new QHBoxLayout;
         auto* open = button(tr("View pack  →"), true);
@@ -733,17 +953,17 @@ void PackHome::render(bool detail)
                 auto* arrow = button(direction < 0 ? "←" : "→");
                 arrow->setAccessibleName(direction < 0 ? tr("Previous featured pack") : tr("Next featured pack"));
                 controls->addWidget(arrow);
-                connect(arrow, &QPushButton::clicked, body, [this, direction, updateHero] {
+                connect(arrow, &QPushButton::clicked, body, [this, direction, updateHero, requestArt] {
                     int count = m_packs.size();
                     m_index = (m_index + direction + count) % count;
                     updateHero();
+                    requestArt(m_index, true);
                 });
             }
         overlay->addLayout(controls);
     }
     layout->addWidget(hero);
     if (detail) {
-        loadDefaults({ pack }, body, [updateHero](int) { updateHero(); });
         layout->addWidget(label(pack.title, "font-size: 20px; font-weight: bold;"));
         if (!pack.description.isEmpty())
             layout->addWidget(label(pack.description, "font-size: 15px;"));
@@ -751,7 +971,8 @@ void PackHome::render(bool detail)
         layout->addWidget(status);
         auto* actions = new QHBoxLayout;
         bool managed = pack.portable() || !pack.legacy.isEmpty();
-        auto* play = button(managed ? tr("Update and play") : tr("Play"), true);
+        const bool missing = pack.portable() && !pack.updateLink().isEmpty() && !installed(pack);
+        auto* play = button(missing ? tr("Install and play") : managed ? tr("Update and play") : tr("Play"), true);
         auto* join = button(tr("Join"));
         auto* mods = button(tr("Manage mods"));
         auto* refresh = button(tr("Check again"));
@@ -763,6 +984,10 @@ void PackHome::render(bool detail)
             join->deleteLater();
         actions->addWidget(mods);
         actions->addStretch();
+        auto* uninstallButton = button(tr("Uninstall…"));
+        actions->addWidget(uninstallButton);
+        uninstallButton->setVisible(pack.portable() && !pack.updateLink().isEmpty() && !missing);
+        connect(uninstallButton, &QPushButton::clicked, body, [this, pack] { uninstall(pack); });
         actions->addWidget(refresh);
         layout->addLayout(actions);
         mods->setEnabled(installed(pack));
@@ -771,7 +996,7 @@ void PackHome::render(bool detail)
                 APPLICATION->showInstanceWindow(inst, "mods");
         });
         auto release = std::make_shared<Release>();
-        auto launch = [this, pack, release, status, mods, managed](bool connectToServer) {
+        auto launch = [this, pack, release, status, mods, managed, play, uninstallButton](bool connectToServer) {
             QString error;
             if (!installed(pack) && managed &&
                 QMessageBox::question(this, tr("Trust pack publisher?"),
@@ -786,6 +1011,10 @@ void PackHome::render(bool detail)
                 return;
             }
             mods->setEnabled(true);
+            if (pack.portable()) {
+                uninstallButton->show();
+                play->setText(tr("Update and play"));
+            }
             MinecraftTarget::Ptr target;
             if (connectToServer)
                 target = std::make_shared<MinecraftTarget>(MinecraftTarget::parse(pack.server, false));
@@ -828,25 +1057,8 @@ void PackHome::render(bool detail)
         }
     } else {
         layout->addSpacing(4);
-        QList<PackRow*> rows;
-        for (int i = 0; i < m_packs.size(); ++i) {
-            const auto& entry = m_packs.at(i);
-            auto* row = new PackRow(entry);
+        for (auto* row : std::as_const(rows))
             layout->addWidget(row);
-            row->setContextMenuPolicy(Qt::CustomContextMenu);
-            connect(row, &QWidget::customContextMenuRequested, body,
-                    [this, row, entry](QPoint pos) { showMenu(entry, row->mapToGlobal(pos), false); });
-            connect(row, &QAbstractButton::clicked, body, [this, i] {
-                m_index = i;
-                render(true);
-            });
-            rows.append(row);
-        }
-        loadDefaults(m_packs, body, [this, rows, updateHero](int i) {
-            rows.at(i)->refresh();
-            if (i == m_index)
-                updateHero();
-        });
     }
     layout->addStretch();
     m_scroll->setWidget(body);

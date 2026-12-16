@@ -18,6 +18,7 @@
 #include <QTemporaryDir>
 #include <algorithm>
 #include "Fetch.h"
+#include "Library.h"
 
 namespace BlueGoose {
 QString libraryPath()
@@ -249,8 +250,8 @@ void fetchRelease(const QString& id, QObject* context, ReleaseCallback done)
             128);
         return;
     }
-    Collection library;
-    auto failure = library.load(libraryPath());
+    Library library;
+    auto failure = library.loadProfile(libraryPath());
     if (!failure.isEmpty())
         return done({}, failure);
     for (const auto& pack : library.entries) {

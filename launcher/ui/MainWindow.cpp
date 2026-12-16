@@ -448,6 +448,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         setStatusBarVisibility(APPLICATION->settings()->get("StatusBarVisible").toBool());
         view->setFocus();
     });
+    connect(m_home, &PackHome::packTrashed, this, [this] {
+        ui->actionUndoTrashInstance->setEnabled(APPLICATION->instances()->trashedSomething());
+    });
     connect(m_home, &PackHome::archivesDropped, this, &MainWindow::processURLs, Qt::QueuedConnection);
     connect(m_home, &PackHome::accountsRequested, this, &MainWindow::on_actionManageAccounts_triggered);
     connect(m_home, &PackHome::settingsRequested, this, &MainWindow::on_actionSettings_triggered);

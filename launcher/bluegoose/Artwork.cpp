@@ -22,6 +22,7 @@
 #include <QQueue>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QSettings>
 #include <QtConcurrentRun>
 
@@ -46,7 +47,10 @@ QUrl defaultUrl(const Pack& p, bool logo)
         return p.logo;
     if (!p.background.isEmpty())
         return p.background;
-    return QUrl(QSettings(folder(p) + "choices.ini", QSettings::IniFormat).value("first").toString());
+    QSettings settings(folder(p) + "choices.ini", QSettings::IniFormat);
+    if (settings.contains("gallery") && settings.value("gallery").toString() != p.provider + "/" + p.project)
+        return {};
+    return QUrl(settings.value("first").toString());
 }
 QString localPath(const Pack& p, bool logo, const QString& choice)
 {
@@ -151,57 +155,93 @@ class CoverQueue final : public QObject {
         QUrl url;
         QString path;
     };
+    QList<Pack> packs;
     QQueue<Job> jobs;
+    QSet<int> requested;
+    int active = 0;
     std::function<void(int)> refresh;
+    void complete()
+    {
+        --active;
+        runNext();
+    }
+
     void runNext()
     {
-        while (!jobs.isEmpty()) {
+        while (active < 3 && !jobs.isEmpty()) {
             const auto job = jobs.dequeue();
+            if (job.url.isEmpty()) {
+                ++active;
+                const auto pack = packs.at(job.row);
+                requestGallery(pack, this, [this, job, pack](QList<GalleryImage> images, QString error) {
+                    if (error.isEmpty() && !images.isEmpty()) {
+                        const auto url = images.first().url;
+                        QSettings settings(folder(pack) + "choices.ini", QSettings::IniFormat);
+                        settings.setValue("gallery", pack.provider + "/" + pack.project);
+                        settings.setValue("first", url.toString());
+                        const auto path = localPath(pack, false, url.toString());
+                        if (QFile::exists(path))
+                            refresh(job.row);
+                        else
+                            jobs.prepend({ job.row, false, url, path });
+                    }
+                    complete();
+                });
+                continue;
+            }
             if (QFile::exists(job.path))
                 continue;
+            ++active;
             fetch(
                 job.url, this,
                 [this, job](QByteArray data, QString error) {
                     if (!error.isEmpty())
-                        return runNext();
+                        return complete();
                     auto* writer = new QFutureWatcher<bool>(this);
                     connect(writer, &QFutureWatcher<bool>::finished, this, [this, job, writer] {
                         writer->deleteLater();
                         if (writer->result())
                             refresh(job.row);
-                        runNext();
+                        complete();
                     });
                     writer->setFuture(QtConcurrent::run([job, data] { return store(job.path, decode(data, bounds(job.logo))); }));
                 },
                 maxImage);
-            return;
         }
     }
 
    public:
-    CoverQueue(const QList<Pack>& packs, QObject* owner, std::function<void(int)> notify) : QObject(owner), refresh(std::move(notify))
+    CoverQueue(const QList<Pack>& entries, QObject* owner, std::function<void(int)> notify)
+        : QObject(owner), packs(entries), refresh(std::move(notify))
+    {}
+
+    void request(int row, bool featured)
     {
-        for (int row = 0; row < packs.size(); ++row) {
-            const auto& pack = packs.at(row);
-            for (bool logo : { false, true }) {
-                const auto choice = selection(pack, logo);
-                const auto url = choice == "default" ? defaultUrl(pack, logo) : QUrl(choice);
-                if (!validUrl(url))
-                    continue;
-                auto path = localPath(pack, logo, choice);
-                if (!path.isEmpty())
+        const auto& pack = packs.at(row);
+        for (bool logo : { false, true }) {
+            const int layer = row * 2 + int(logo);
+            if ((logo && !featured) || requested.contains(layer))
+                continue;
+            requested.insert(layer);
+            const auto choice = selection(pack, logo);
+            const auto url = choice == "default" ? defaultUrl(pack, logo) : QUrl(choice);
+            if (!logo && choice == "default" && url.isEmpty() && !pack.project.isEmpty()) {
+                jobs.enqueue({ row, false, {}, {} });
+            } else if (validUrl(url)) {
+                const auto path = localPath(pack, logo, choice);
+                if (!path.isEmpty() && !QFile::exists(path))
                     jobs.enqueue({ row, logo, url, path });
             }
         }
-        for (int slot = 0; slot < 3; ++slot)
-            runNext();
+        runNext();
     }
 };
 }  // namespace
 
-void loadDefaults(const QList<Pack>& packs, QObject* owner, std::function<void(int)> refresh)
+RequestArt artworkLoader(const QList<Pack>& packs, QObject* owner, std::function<void(int)> refresh)
 {
-    new CoverQueue(packs, owner, std::move(refresh));
+    auto* queue = new CoverQueue(packs, owner, std::move(refresh));
+    return [queue](int row, bool featured) { queue->request(row, featured); };
 }
 
 namespace {
@@ -320,8 +360,10 @@ class ArtDialog final : public QDialog {
         if (failed)
             return warn();
         QSettings settings(folder(pack) + "choices.ini", QSettings::IniFormat);
-        if (!images.isEmpty())
+        if (!images.isEmpty()) {
             settings.setValue("first", images.front().url.toString());
+            settings.setValue("gallery", pack.provider + "/" + pack.project);
+        }
         for (int layer : { 0, 1 })
             settings.setValue(role(layer), choices[layer]);
         settings.sync();

@@ -28,6 +28,7 @@ Register the fork's Microsoft application for Minecraft sign-in and obtain its C
 
 - [PackHome](../launcher/bluegoose/PackHome.cpp) owns navigation, drops, review, export and the star. [Artwork](../launcher/bluegoose/Artwork.cpp) keeps personal layer choices outside the collection.
 - [Collection](../launcher/bluegoose/Collection.cpp) validates and saves the portable format. Change the [README](../README.md#collection-format), [examples](examples/) and [tests](../tests/BlueGooseRelease_test.cpp) in the same change as the reader.
+- [Library](../launcher/bluegoose/Library.cpp) stores subscriptions, source identities and visibility in the local profile. [Repositories](../launcher/bluegoose/Repositories.cpp) handles polling, the management dialogs and uninstall. A remote catalog always goes through the stricter portable reader.
 - [Fetch](../launcher/bluegoose/Fetch.cpp) handles the launcher’s HTTPS requests. [OfficialPack](../launcher/bluegoose/OfficialPack.cpp) resolves releases, creates managed instances and integrates the installer with Prism launch tasks.
 
 With a configured build tree and testing enabled, run the following from the source directory. Substitute your build directory for `build`. These commands run locally.
