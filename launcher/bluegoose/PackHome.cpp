@@ -470,14 +470,14 @@ void PackHome::importUrl(QUrl url, bool follow)
         progress->setAttribute(Qt::WA_DeleteOnClose);
         progress->setValue(0);
         connect(progress, &QProgressDialog::canceled, progress, &QObject::deleteLater);
-        fetch(url, progress, [this, progress, only, url, follow](QByteArray data, QString failure) {
+        fetch(url, progress, [this, progress, only, url, follow](QByteArray collectionBytes, QString failure) {
             progress->hide();
             progress->deleteLater();
             if (progress->wasCanceled())
                 return;
             Collection remote;
             if (failure.isEmpty())
-                failure = remote.parse(data);
+                failure = remote.parse(collectionBytes);
             if (failure.isEmpty() && !only.isEmpty()) {
                 remote.entries.removeIf([&](const Pack& p) { return p.id != only; });
                 if (remote.entries.size() != 1)

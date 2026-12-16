@@ -83,7 +83,8 @@
 }
 
 - (NSString*)feedURLStringForUpdater:(SPUUpdater*)updater {
-    return self.privateFeedURL.absoluteString ?: [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURL"];
+    NSString* privateURL = self.privateFeedURL.absoluteString;
+    return privateURL != nil ? privateURL : [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURL"];
 }
 
 - (BOOL)updater:(SPUUpdater*)updater mayPerformUpdateCheck:(SPUUpdateCheck)updateCheck error:(NSError**)error {

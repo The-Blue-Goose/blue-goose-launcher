@@ -47,9 +47,10 @@ Use the **Ripple** pixel goose for Blue Goose Launcher. Keep the gold star and c
 - [Library](../launcher/bluegoose/Library.cpp) stores subscriptions, source identities and visibility in the local profile. [Repositories](../launcher/bluegoose/Repositories.cpp) handles polling, the management dialogs and uninstall. A remote catalog always goes through the stricter portable reader.
 - [Fetch](../launcher/bluegoose/Fetch.cpp) handles the launcher’s HTTPS requests. [OfficialPack](../launcher/bluegoose/OfficialPack.cpp) resolves releases, creates managed instances and integrates the installer with Prism launch tasks.
 
-With a configured build tree and testing enabled, run the following from the source directory. Substitute your build directory for `build`. These commands run locally.
+For a local release check, start with a configured build tree and testing enabled. Substitute your build directory for `build`. The first command enables the same warnings-as-errors setting as the GitHub Actions `ci` preset. Each platform still needs its own compiler check.
 
 ```sh
+cmake -S . -B build -DLauncher_WARNING_AS_ERROR=ON
 cmake --build build --parallel
 ctest --test-dir build -R BlueGooseRelease --output-on-failure
 ctest --test-dir build --output-on-failure

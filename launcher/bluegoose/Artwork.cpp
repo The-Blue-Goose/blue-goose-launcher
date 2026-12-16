@@ -544,12 +544,12 @@ class ArtDialog final : public QDialog {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly) || file.size() > maxImage)
             return warn();
-        auto data = file.read(maxImage + 1);
-        auto image = decode(data, bounds(layer));
+        const auto imageBytes = file.read(maxImage + 1);
+        auto image = decode(imageBytes, bounds(layer));
         if (image.isNull())
             return warn();
         uploads[layer] = image;
-        choices[layer] = "upload-" + QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
+        choices[layer] = "upload-" + QString::fromLatin1(QCryptographicHash::hash(imageBytes, QCryptographicHash::Sha256).toHex());
         mark();
     }
     void warn()
