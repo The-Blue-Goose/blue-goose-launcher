@@ -55,6 +55,7 @@ Config::Config()
     USER_AGENT = "@Launcher_UserAgent@";
 
     // Version information
+    PRISM_VERSION = "@Launcher_PRISM_VERSION@";
     VERSION_MAJOR = @Launcher_VERSION_MAJOR@;
     VERSION_MINOR = @Launcher_VERSION_MINOR@;
     VERSION_PATCH = @Launcher_VERSION_PATCH@;
@@ -74,11 +75,9 @@ Config::Config()
     MAC_SPARKLE_PUB_KEY = "@MACOSX_SPARKLE_UPDATE_PUBLIC_KEY@";
     MAC_SPARKLE_APPCAST_URL = "@MACOSX_SPARKLE_UPDATE_FEED_URL@";
 
-    if (!MAC_SPARKLE_PUB_KEY.isEmpty() && !MAC_SPARKLE_APPCAST_URL.isEmpty()) {
-        UPDATER_ENABLED = true;
-    } else if (!UPDATER_GITHUB_REPO.isEmpty() && !BUILD_ARTIFACT.isEmpty()) {
-        UPDATER_ENABLED = true;
-    }
+#cmakedefine01 Launcher_ENABLE_UPDATER
+#cmakedefine01 Launcher_BUILD_UPDATER
+    UPDATER_ENABLED = Launcher_ENABLE_UPDATER || Launcher_BUILD_UPDATER;
 
 #cmakedefine01 Launcher_ENABLE_JAVA_DOWNLOADER
     JAVA_DOWNLOADER_ENABLED = Launcher_ENABLE_JAVA_DOWNLOADER;

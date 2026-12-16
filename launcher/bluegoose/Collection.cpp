@@ -79,10 +79,10 @@ QString readPack(const QJsonObject& obj, Pack& p)
     p.provider = obj["provider"].toString();
     p.project = obj["project"].toString();
     if (obj.contains("provider") || obj.contains("project")) {
-        static const QRegularExpression modrinth(R"(^[a-zA-Z0-9_-]{1,128}\z)"), curse(R"(^[1-9][0-9]{0,14}\z)");
+        static const QRegularExpression modrinth(R"(^[a-zA-Z0-9_-]{1,128}\z)"), numeric(R"(^[1-9][0-9]{0,14}\z)");
         if (!(p.provider == "modrinth" && modrinth.match(p.project).hasMatch()) &&
-            !(p.provider == "curseforge" && curse.match(p.project).hasMatch()))
-            return QObject::tr("Supply a Modrinth project ID or a numeric CurseForge project ID.");
+            !((p.provider == "curseforge" || p.provider == "ftb") && numeric.match(p.project).hasMatch()))
+            return QObject::tr("Supply a Modrinth project ID or a numeric CurseForge or FTB project ID.");
     }
     return {};
 }
@@ -129,6 +129,8 @@ QString Pack::genre() const
 {
     if (!legacy.isEmpty())
         return QObject::tr("Legacy instance");
+    if (!instance.isEmpty() && provider == "ftb")
+        return QStringLiteral("FTB");
     if (!instance.isEmpty())
         return provider.isEmpty() ? QObject::tr("Prism instance")
                                   : (provider == "modrinth" ? QStringLiteral("Modrinth") : QStringLiteral("CurseForge"));

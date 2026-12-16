@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -275,6 +277,55 @@ class BlueGooseReleaseTest : public QObject {
         QCOMPARE(mr.size(), 1);
         QCOMPARE(mr.first().thumbnail.fileName(), "sunset.png");
         QVERIFY(galleryImages("modrinth", "{}").isEmpty());
+    }
+
+    void ftbArtwork()
+    {
+        using namespace BlueGoose;
+        const QByteArray meta =
+            "{\"art\":[{\"type\":\"square\",\"url\":\"https://example.org/icon.png\"},{\"type\":\"splash\",\"url\":\"https://example.org/"
+            "cover.png\"},{\"type\":\"banner\",\"url\":\"https://example.org/cover.png\"},{\"type\":\"screenshot\",\"url\":\"file:///"
+            "local.png\"},{\"type\":\"screenshot\",\"url\":\"https://example.org/second.png\"}]}";
+        const auto images = galleryImages("ftb", meta);
+        QCOMPARE(images.size(), 2);
+        QCOMPARE(images.front().url.fileName(), "cover.png");
+        QCOMPARE(images.last().url.fileName(), "second.png");
+        QVERIFY(galleryImages("unknown", meta).isEmpty());
+
+        const QByteArray collection =
+            "{\"schema\":1,\"name\":\"Group\",\"id\":\"group\",\"packs\":[{\"id\":\"one\",\"name\":\"One\",\"source\":null,\"provider\":"
+            "\"ftb\",\"project\":\"126\"}]}";
+        Collection source, copy;
+        QVERIFY(source.parse(collection).isEmpty());
+        QVERIFY(copy.parse(source.encode()).isEmpty());
+        QCOMPARE(copy.entries.front().project, "126");
+        QCOMPARE(copy.entries.front().provider, "ftb");
+        QVERIFY(!copy.parse(QByteArray(collection).replace("126", "../other")).isEmpty());
+    }
+
+    void instanceScreenshots()
+    {
+        using namespace BlueGoose;
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(screenshotFiles(root.path()).isEmpty());
+        QVERIFY(QDir(root.path()).mkpath("screenshots"));
+        QVERIFY(QDir(root.path()).mkpath("screenshots/other"));
+        for (const auto& file : { "outside.png", "screenshots/older.png", "screenshots/newer.JPG", "screenshots/other/nested.png",
+                                  "screenshots/readme.txt" }) {
+            QFile shot(root.filePath(file));
+            QVERIFY(shot.open(QIODevice::WriteOnly));
+            if (shot.fileName().endsWith("older.png"))
+                QVERIFY(shot.setFileTime(QDateTime::currentDateTimeUtc().addDays(-1), QFileDevice::FileModificationTime));
+        }
+#ifndef Q_OS_WIN
+        QVERIFY(QFile::link(root.filePath("outside.png"), root.filePath("screenshots/link.png")));
+#endif
+        const auto images = screenshotFiles(root.path());
+        QCOMPARE(images.size(), 2);
+        QCOMPARE(images.first().fileName(), "newer.JPG");
+        QCOMPARE(images.last().fileName(), "older.png");
+        QVERIFY(screenshotFiles(QString()).isEmpty());
     }
 
     void validVersions_data()

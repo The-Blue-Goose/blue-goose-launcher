@@ -127,6 +127,7 @@ void TechnicPage::onSelectionChanged(QModelIndex first, [[maybe_unused]] QModelI
 
     QVariant raw = model->data(first, Qt::UserRole);
     Q_ASSERT(raw.canConvert<Technic::Modpack>());
+    m_projectImages.clear();
     current = raw.value<Technic::Modpack>();
     suggestCurrent();
 }
@@ -193,6 +194,11 @@ void TechnicPage::suggestCurrent()
             }
         }
 
+        for (const auto& field : { "background", "logo" }) {
+            const QUrl art(obj[field].toObject()["url"].toString(), QUrl::StrictMode);
+            if (art.isValid())
+                m_projectImages.append(art);
+        }
         current.minecraftVersion = obj["minecraft"].toString();
         current.websiteUrl = obj["platformUrl"].toString();
         current.author = obj["user"].toString();

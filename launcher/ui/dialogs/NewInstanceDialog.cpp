@@ -110,7 +110,7 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
     // move this below.
     m_buttons = new QDialogButtonBox(QDialogButtonBox::Help | QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
 
-    m_container = new PageContainer(this, {}, this);
+    m_container = new PageContainer(this, url.isEmpty() ? extraInfo.value("initial_page") : QString(), this);
     m_container->useSidebarStyle(false);
     m_container->setSizePolicy(QSizePolicy::Policy::Preferred, QSizePolicy::Policy::Expanding);
     m_container->layout()->setContentsMargins(0, 0, 0, 0);
@@ -146,10 +146,23 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 #endif
     }
 
-    auto* checkboxButtonsContainer = new QVBoxLayout(this);
-    checkboxButtonsContainer->addWidget(m_copyTemplateDirCheckbox);
-    checkboxButtonsContainer->setAlignment(m_copyTemplateDirCheckbox, Qt::AlignRight);
+    m_artworkCheckbox = new QCheckBox(tr("Choose artwork after install"), this);
+    m_artworkCheckbox->setChecked(true);
+    m_artworkCheckbox->setToolTip(tr("Pick a background and logo from the project gallery or your own files."));
+    auto updateArtworkOption = [this](BasePage* page) {
+        const auto id = page ? page->id() : QString();
+        m_artworkCheckbox->setVisible(id == "modrinth" || id == "flame" || id == "ftb" || id == "technic" || id == "atl");
+    };
+    updateArtworkOption(m_container->selectedPage());
+    connect(m_container, &PageContainer::selectedPageChanged, this,
+            [updateArtworkOption](BasePage*, BasePage* page) { updateArtworkOption(page); });
 
+    auto* checkboxButtonsContainer = new QVBoxLayout;
+    auto* options = new QHBoxLayout;
+    options->addWidget(m_artworkCheckbox);
+    options->addStretch();
+    options->addWidget(m_copyTemplateDirCheckbox);
+    checkboxButtonsContainer->addLayout(options);
     checkboxButtonsContainer->addWidget(m_buttons);
     m_container->addButtons(checkboxButtonsContainer);
 
@@ -369,6 +382,8 @@ void NewInstanceDialog::setSuggestedIcon(const QString& key)
 
 InstanceTask* NewInstanceDialog::extractTask()
 {
+    if (!m_creationTask)
+        return nullptr;
     InstanceTask* extracted = m_creationTask.release();
 
     extracted->setName(ui->instNameTextBox->text().trimmed());
@@ -401,6 +416,19 @@ QString NewInstanceDialog::instName() const
         return result;
     }
     return QString();
+}
+
+QList<QUrl> NewInstanceDialog::technicImages() const
+{
+    if (auto* page = dynamic_cast<TechnicPage*>(m_container->selectedPage()))
+        return page->projectImages();
+    return {};
+}
+
+bool NewInstanceDialog::chooseArtwork(bool linkedProvider) const
+{
+    // Archive imports can reveal the linked project only after installation.
+    return m_artworkCheckbox->isHidden() ? linkedProvider : m_artworkCheckbox->isChecked();
 }
 
 bool NewInstanceDialog::copyTemplateDir() const

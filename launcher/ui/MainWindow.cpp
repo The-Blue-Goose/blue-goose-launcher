@@ -94,7 +94,6 @@
 #include <minecraft/auth/AccountList.h>
 #include <net/ApiRequest.h>
 #include <net/NetJob.h>
-#include <news/NewsChecker.h>
 #include <tools/BaseProfiler.h>
 #include <updater/ExternalUpdater.h>
 #include "InstanceWindow.h"
@@ -108,7 +107,6 @@
 #include "ui/dialogs/IconPickerDialog.h"
 #include "ui/dialogs/ImportResourceDialog.h"
 #include "ui/dialogs/NewInstanceDialog.h"
-#include "ui/dialogs/NewsDialog.h"
 #include "ui/dialogs/ProgressDialog.h"
 #include "ui/dialogs/skins/SkinManageDialog.h"
 #include "ui/instanceview/InstanceDelegate.h"
@@ -296,20 +294,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(secretEventFilter, &KonamiCode::triggered, this, &MainWindow::konamiTriggered);
     }
 
-    // Add the news label to the news toolbar.
-    {
-        m_newsChecker.reset(new NewsChecker(APPLICATION->network(), BuildConfig.NEWS_RSS_URL));
-        newsLabel = new QToolButton();
-        newsLabel->setIcon(QIcon::fromTheme("news"));
-        newsLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        newsLabel->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        newsLabel->setFocusPolicy(Qt::NoFocus);
-        ui->newsToolBar->insertWidget(ui->actionMoreNews, newsLabel);
-
-        connect(newsLabel, &QAbstractButton::clicked, this, &MainWindow::newsButtonClicked);
-        connect(m_newsChecker.get(), &NewsChecker::newsLoaded, this, &MainWindow::updateNewsLabel);
-        updateNewsLabel();
-    }
+    // Keep the toolbar object name so saved Library layouts still restore.
+    auto* versions = new QLabel(tr("%1 %2   ·   Prism Launcher %3")
+                                    .arg(BuildConfig.LAUNCHER_DISPLAYNAME, BuildConfig.versionString(), BuildConfig.PRISM_VERSION));
+    versions->setTextFormat(Qt::PlainText);
+    versions->setContentsMargins(6, 2, 6, 2);
+    versions->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    ui->newsToolBar->addWidget(versions);
 
     // Create the instance list widget
     {
@@ -407,12 +398,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     // TODO: refresh accounts here?
     // auto accounts = APPLICATION->accounts();
 
-    // load the news
-    {
-        m_newsChecker->reloadNews();
-        updateNewsLabel();
-    }
-
     if (APPLICATION->updaterEnabled()) {
         bool updatesAllowed = APPLICATION->updatesAreAllowed();
         updatesAllowedChanged(updatesAllowed);
@@ -447,6 +432,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         updateMainToolBar();
         setStatusBarVisibility(APPLICATION->settings()->get("StatusBarVisible").toBool());
         view->setFocus();
+    });
+    connect(m_home, &PackHome::browseRequested, this, [this](const QString& page) {
+        addInstance({}, { { "initial_page", page } });
     });
     connect(m_home, &PackHome::packTrashed, this, [this] {
         ui->actionUndoTrashInstance->setEnabled(APPLICATION->instances()->trashedSomething());
@@ -851,26 +839,6 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
     return QMainWindow::eventFilter(obj, ev);
 }
 
-void MainWindow::updateNewsLabel()
-{
-    if (m_newsChecker->isLoadingNews()) {
-        newsLabel->setText(tr("Loading news..."));
-        newsLabel->setEnabled(false);
-        ui->actionMoreNews->setVisible(false);
-    } else {
-        QList<NewsEntryPtr> entries = m_newsChecker->getNewsEntries();
-        if (entries.length() > 0) {
-            newsLabel->setText(entries[0]->title);
-            newsLabel->setEnabled(true);
-            ui->actionMoreNews->setVisible(true);
-        } else {
-            newsLabel->setText(tr("No news available."));
-            newsLabel->setEnabled(false);
-            ui->actionMoreNews->setVisible(false);
-        }
-    }
-}
-
 void MainWindow::onCatToggled(bool state)
 {
     setCatBackground(state);
@@ -913,22 +881,25 @@ void MainWindow::runModalTask(Task* task)
     loadDialog.execWithTask(task);
 }
 
-void MainWindow::instanceFromInstanceTask(InstanceTask* rawTask)
+void MainWindow::instanceFromInstanceTask(InstanceTask* rawTask, const NewInstanceDialog& dialog)
 {
     auto* instances = APPLICATION->instances();
-    QSet<QString> existing;
-    for (int i = 0; i < instances->count(); ++i)
-        existing.insert(instances->at(i)->id());
     unique_qobject_ptr<Task> task(instances->wrapInstanceTask(rawTask));
+    QString createdId;
+    // commitStagedInstance emits the actual directory ID after the instance list reloads.
+    QObject creation;
+    connect(instances, &InstanceList::instanceSelectRequest, &creation, [&createdId](const QString& id) { createdId = id; });
     runModalTask(task.get());
-    if (task->wasSuccessful()) {
-        for (int i = 0; i < instances->count(); ++i) {
-            auto* instance = instances->at(i);
-            if (existing.contains(instance->id())) continue;
-            const auto pack = BlueGoose::forInstance(instance);
-            if (!pack.provider.isEmpty()) BlueGoose::editArtwork(pack, this);
-        }
+    if (!task->wasSuccessful())
+        return;
+    if (auto* instance = instances->getInstanceById(createdId)) {
+        const auto pack = BlueGoose::forInstance(instance);
+        BlueGoose::rememberTechnicImages(pack, dialog.technicImages());
+        if (dialog.chooseArtwork(!pack.provider.isEmpty()))
+            BlueGoose::editArtwork(pack, this);
     }
+    if (m_home && m_pages->currentWidget() == m_home)
+        m_home->showLibrary();
 }
 
 void MainWindow::on_actionCopyInstance_triggered()
@@ -977,7 +948,7 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
 
     InstanceTask* creationTask = newInstDlg.extractTask();
     if (creationTask) {
-        instanceFromInstanceTask(creationTask);
+        instanceFromInstanceTask(creationTask, newInstDlg);
     }
 }
 
@@ -1564,21 +1535,6 @@ void MainWindow::on_actionAddToPATH_triggered()
 void MainWindow::on_actionOpenWiki_triggered()
 {
     DesktopServices::openUrl(QUrl(BuildConfig.WIKI_URL));
-}
-
-void MainWindow::on_actionMoreNews_triggered()
-{
-    auto entries = m_newsChecker->getNewsEntries();
-    NewsDialog news_dialog(entries, this);
-    news_dialog.exec();
-}
-
-void MainWindow::newsButtonClicked()
-{
-    auto entries = m_newsChecker->getNewsEntries();
-    NewsDialog news_dialog(entries, this);
-    news_dialog.toggleArticleList();
-    news_dialog.exec();
 }
 
 void MainWindow::onCatChanged(int)

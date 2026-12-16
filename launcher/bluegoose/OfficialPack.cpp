@@ -34,8 +34,8 @@ Pack forInstance(MinecraftInstance* inst)
     if (p.instance.isEmpty())
         p.instance = inst->id();
     auto type = inst->getManagedPackType();
-    if (type == "modrinth" || type == "flame") {
-        p.provider = type == "flame" ? "curseforge" : "modrinth";
+    if (type == "modrinth" || type == "flame" || type == "ftb") {
+        p.provider = type == "flame" ? "curseforge" : type;
         p.project = inst->getManagedPackID();
     }
     if (type == "bluegoose" && validId(inst->getManagedPackID()) && inst->getManagedPackID().size() < 64)

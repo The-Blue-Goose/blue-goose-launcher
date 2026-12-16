@@ -48,7 +48,6 @@
 
 class EditableLabel;
 class LaunchController;
-class NewsChecker;
 class QLabel;
 class QTextEdit;
 class QToolButton;
@@ -59,6 +58,7 @@ class BaseProfilerFactory;
 class InstanceView;
 class KonamiCode;
 class InstanceTask;
+class NewInstanceDialog;
 
 namespace Ui {
 class MainWindow;
@@ -144,10 +144,6 @@ class MainWindow : public QMainWindow {
 
     void on_actionOpenWiki_triggered();
 
-    void on_actionMoreNews_triggered();
-
-    void newsButtonClicked();
-
     void on_actionLaunchInstance_triggered();
 
     void on_actionKillInstance_triggered();
@@ -205,8 +201,6 @@ class MainWindow : public QMainWindow {
 
     void repopulateAccountsMenu();
 
-    void updateNewsLabel();
-
     void konamiTriggered();
 
     void globalSettingsClosed();
@@ -235,7 +229,7 @@ class MainWindow : public QMainWindow {
     void setInstanceActionsEnabled(bool enabled);
 
     void runModalTask(Task* task);
-    void instanceFromInstanceTask(InstanceTask* task);
+    void instanceFromInstanceTask(InstanceTask* task, const NewInstanceDialog& dialog);
 
     void handleInstanceRename(const QString& before, const QString& after);
 
@@ -247,7 +241,6 @@ class MainWindow : public QMainWindow {
     // these are managed by Qt's memory management model!
     InstanceView* view = nullptr;
     InstanceProxyModel* proxymodel = nullptr;
-    QToolButton* newsLabel = nullptr;
     QLabel* m_statusLeft = nullptr;
     QLabel* m_statusCenter = nullptr;
     QToolButton* m_changeIconButton = nullptr;
@@ -256,8 +249,6 @@ class MainWindow : public QMainWindow {
     EditableLabel* m_nameLabel = nullptr;
     QToolButton* helpMenuButton = nullptr;
     KonamiCode* secretEventFilter = nullptr;
-
-    unique_qobject_ptr<NewsChecker> m_newsChecker;
 
     MinecraftInstance* m_selectedInstance = nullptr;
     QString m_currentInstIcon;

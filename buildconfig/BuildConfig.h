@@ -56,6 +56,9 @@ class Config {
     QString LAUNCHER_SVGFILENAME;
     QString LAUNCHER_ENVNAME;
 
+    /// Upstream base, independent of the launcher version.
+    QString PRISM_VERSION;
+
     /// The major version number.
     int VERSION_MAJOR;
     /// The minor version number.

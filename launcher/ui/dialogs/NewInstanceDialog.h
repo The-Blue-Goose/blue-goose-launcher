@@ -36,6 +36,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QUrl>
 
 #include "InstanceTask.h"
 #include "ui/pages/BasePageProvider.h"
@@ -74,6 +75,8 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
 
     QString instName() const;
     bool copyTemplateDir() const;
+    bool chooseArtwork(bool linkedProvider) const;
+    QList<QUrl> technicImages() const;
     QString instGroup() const;
     QString iconKey() const;
     QString instDir() const;
@@ -96,6 +99,7 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
     Ui::NewInstanceDialog* ui = nullptr;
     PageContainer* m_container = nullptr;
     QDialogButtonBox* m_buttons = nullptr;
+    QCheckBox* m_artworkCheckbox = nullptr;
     QCheckBox* m_copyTemplateDirCheckbox = nullptr;
 
     QString m_instIconKey;

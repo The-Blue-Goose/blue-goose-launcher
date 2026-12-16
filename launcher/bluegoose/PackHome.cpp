@@ -296,7 +296,7 @@ PackHome::PackHome(QWidget* parent) : QWidget(parent)
         }
         reloadView(true);
     });
-    auto* classic = button(tr("Prism library"));
+    auto* classic = button(tr("Library"));
     auto* accounts = button(tr("Accounts"));
     auto* settings = button(tr("Settings"));
     nav->addWidget(classic);
@@ -494,8 +494,32 @@ void PackHome::addLink()
     QDialog dialog(this);
     dialog.setWindowTitle(tr("Add packs"));
     auto* layout = new QFormLayout(&dialog);
-    layout->addRow(
-        label(tr("Paste an HTTPS collection, pack.toml or live.json link. For a single pack you can also set its name and artwork."), ""));
+    layout->addRow(label(tr("Browse modpacks"), "font-weight: bold;"));
+    auto* providers = new QHBoxLayout;
+    QString page;
+    auto addProvider = [&](const QString& name, const QString& id, const QString& icon) {
+        auto* browse = button(name);
+        browse->setIcon(QIcon::fromTheme(icon));
+        browse->setAutoDefault(false);
+        providers->addWidget(browse);
+        connect(browse, &QPushButton::clicked, &dialog, [&, id] {
+            page = id;
+            dialog.accept();
+        });
+        return browse;
+    };
+    addProvider("Modrinth", "modrinth", "modrinth");
+    auto* curse = addProvider("CurseForge", "flame", "flame");
+    if (!(APPLICATION->capabilities() & Application::SupportsFlame)) {
+        curse->setEnabled(false);
+        curse->setToolTip(tr("CurseForge needs an API key. Check Settings → Services and restart the launcher."));
+    }
+    addProvider("FTB", "ftb", "ftb_logo");
+    addProvider("ATLauncher", "atl", "atlauncher");
+    addProvider("Technic", "technic", "technic");
+    layout->addRow(providers);
+    layout->addRow(label(tr("Import a pack or collection"), "font-weight: bold; padding-top: 8px;"));
+    layout->addRow(label(tr("Paste a collection, pack.toml or live.json link. The other fields are optional for a single pack."), ""));
     auto* link = new QLineEdit;
     link->setPlaceholderText("https://packs.example.org/orchard/pack.toml");
     link->setMinimumWidth(380);
@@ -521,7 +545,12 @@ void PackHome::addLink()
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     layout->addRow(buttons);
+    link->setFocus();
     while (dialog.exec() == QDialog::Accepted) {
+        if (!page.isEmpty()) {
+            emit browseRequested(page);
+            return;
+        }
         if (local) {
             const auto path = QFileDialog::getOpenFileName(this, tr("Open collection"), {}, tr("Blue Goose (*.json *.bluegoose)"));
             if (!path.isEmpty())
@@ -857,7 +886,7 @@ void PackHome::render(bool detail)
         content->addWidget(brand);
         content->addWidget(label(m_hidden.isEmpty() ? tr("Bring your packs to Blue Goose") : tr("All your packs are hidden"),
                                  "color: white; font-size: 28px; font-weight: bold;"));
-        content->addWidget(label(m_hidden.isEmpty() ? tr("Drop a collection, follow a repo, or create an instance in the Prism library.")
+        content->addWidget(label(m_hidden.isEmpty() ? tr("Browse modpacks, drop a collection, or follow a repo.")
                                                     : tr("Open Hidden packs to bring them back, or add a new pack."),
                                  "color: #cdedff; font-size: 15px;"));
         content->addSpacing(12);
@@ -1019,7 +1048,7 @@ void PackHome::render(bool detail)
             if (connectToServer)
                 target = std::make_shared<MinecraftTarget>(MinecraftTarget::parse(pack.server, false));
             if (!APPLICATION->launch(inst, LaunchMode::Normal, target))
-                status->setText(tr("Unable to launch. Check the Prism library for details."));
+                status->setText(tr("Unable to launch. Check the Library for details."));
         };
         connect(play, &QPushButton::clicked, body, [launch] { launch(false); });
         if (!pack.server.isEmpty())

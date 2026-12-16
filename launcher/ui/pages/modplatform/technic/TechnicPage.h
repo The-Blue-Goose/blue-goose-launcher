@@ -36,6 +36,7 @@
 #pragma once
 
 #include <QTimer>
+#include <QUrl>
 #include <QWidget>
 
 #include "TechnicData.h"
@@ -67,6 +68,7 @@ class TechnicPage : public QWidget, public ModpackProviderBasePage {
     void retranslate() override;
 
     void openedImpl() override;
+    QList<QUrl> projectImages() const { return m_projectImages; }
 
     /** Programatically set the term in the search bar. */
     void setSearchTerm(QString /*unused*/) override;
@@ -90,6 +92,7 @@ class TechnicPage : public QWidget, public ModpackProviderBasePage {
     Technic::ListModel* model = nullptr;
 
     Technic::Modpack current;
+    QList<QUrl> m_projectImages;
     QString selectedVersion;
 
     NetJob::Ptr jobPtr;

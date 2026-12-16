@@ -17,6 +17,7 @@ class PackHome final : public QWidget {
     void refreshRepos();
    signals:
     void classicRequested();
+    void browseRequested(QString page);
     void repoStatusChanged();
     void packTrashed();
     void accountsRequested();

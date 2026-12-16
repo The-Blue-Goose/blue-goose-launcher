@@ -1,6 +1,6 @@
 # Blue Goose Launcher
 
-Blue Goose is a desktop launcher for **Minecraft Java Edition** on macOS, Windows and Linux. It pairs a visual modpack library with the account, instance, Java and mod management tools of [Prism Launcher](https://prismlauncher.org/). The interface is native C++ and Qt. You can switch between **Blue Goose home** and **Prism library** in the same window.
+Blue Goose is a desktop launcher for **Minecraft Java Edition** on macOS, Windows and Linux. It pairs a visual modpack library with the account, instance, Java and mod management tools of [Prism Launcher](https://prismlauncher.org/). The interface is native C++ and Qt. You can switch between **Blue Goose home** and **Library** in the same window.
 
 ## Who it’s for
 
@@ -14,7 +14,7 @@ Blue Goose is a desktop launcher for **Minecraft Java Edition** on macOS, Window
 
 ## Try the library in two minutes
 
-A fresh profile starts empty. Your existing Prism instances in this launcher’s data folder appear automatically. Switch to **Prism library** to create a regular instance, install a provider pack or manage accounts and mods. Click **Blue Goose home** to return.
+A fresh profile starts empty. Your existing Prism instances in this launcher’s data folder appear automatically. Switch to **Library** to create a regular instance, install a provider pack or manage accounts and mods. Click **Blue Goose home** to return.
 
 1. Download the raw [preview.json](docs/examples/preview.json) file. Drag it onto Blue Goose home or the Prism instance list. You can also choose **Add packs → Open file…**.
 2. Review the entries and click **Add selected**. Importing a collection only adds references. Blue Goose may download artwork, but installing mods takes a separate action. These two previews have no downloads or launch targets.
@@ -23,6 +23,16 @@ A fresh profile starts empty. Your existing Prism instances in this launcher’s
 5. Choose **Export packs…**, check both entries, click **Export…**, name the list and save the JSON. Drop it back in. You should still have two entries and the same personal artwork.
 
 To remove an uninstalled entry, right-click it and choose **Remove from library**. Installed instances stay under Prism’s management. Back up your saves before deleting or updating an instance.
+
+## Install a pack from a provider
+
+1. On **Blue Goose home**, choose **Add packs**. Choose **Modrinth**, **CurseForge**, **FTB**, **ATLauncher** or **Technic** to open that provider in **New Instance**. You can reach the same browser from **Library → Add Instance**, including the extra FTB import options.
+2. Pick a project and a version, check the name and location, and click **OK**. Leave **Choose artwork after install** checked to open the picker when installation succeeds. Uncheck it to skip the picker. Either way, the installed instance appears on Home.
+3. Choose a background and optional logo, or cancel to keep the defaults. You can change both later under [Artwork](#artwork-and-appearance).
+
+CurseForge requires API access. If its shortcut is disabled, check **Settings → Services** and restart the launcher after configuring your key. Provider installs use the normal instance and update tools in **Library**. To share a collection that stays in sync with your server, use a packwiz source below.
+
+The Library footer shows the installed Blue Goose version first and its Prism Launcher base second. **Update** appears only in builds with a configured Blue Goose updater. A new Prism release does not trigger a launcher update alert. The current macOS previews use [Sparkle](docs/building.md) for Blue Goose releases. Windows and Linux testers can check [Releases](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) manually.
 
 ## Share a real pack without writing JSON
 
@@ -98,11 +108,15 @@ The GitHub shortcut resolves to `https://raw.githubusercontent.com/OWNER/REPO/HE
 
 ## Artwork and appearance
 
-New Modrinth and CurseForge instances open the artwork picker after creation. Open it again with **Artwork…** or right-click a row or banner and choose **Edit artwork…**. Blue Goose reads up to 256 usable images in the order the provider API returns them. This requires a linked project and access to its API.
+Open **Artwork…** on Home or right-click a pack or banner and choose **Edit artwork…**. You can mix a publisher logo with your own screenshot, or use just a background.
+
+- **Project images** shows up to 256 distinct usable images in provider order. Blue Goose reads Modrinth galleries, CurseForge screenshots and FTB splash, banner and screenshot art when a project is linked and its API is available. For new Technic installs, it saves the background and logo links returned while browsing. ATLauncher and packs without gallery data can use local files and screenshots.
+- **My screenshots** appears for installed instances. Take a screenshot in Minecraft, then open or reopen the picker. It lists supported files directly inside that instance’s game `screenshots` folder, newest first. Thumbnails load as you scroll. The images stay on your computer.
+- **Save** keeps a resized copy of a selected screenshot for this pack. Moving or deleting the original later leaves your artwork in place. New screenshots never replace a chosen background automatically.
 
 | Action | Result |
 | --- | --- |
-| Click a gallery image | Choose the background. Click another to switch or the same one again to clear it. |
+| Click an image in either tab | Choose the background. Click another to switch or the same one again to clear it. |
 | Right-click an image | Choose the logo independently. Right-click it again to clear it. |
 | Use the buttons below the previews | Apply the current image, upload a file, remove a layer or reset that layer to its default. |
 | Save | Keep the choices for this entry. Cancel discards changes. |
@@ -113,7 +127,7 @@ Each instance has its own artwork. Prism keeps its existing icon and icon picker
 
 In **Settings → Appearance**, **Blue Goose (System)** follows the system colors. **Material (Automatic)** adjusts icon contrast. For a fixed appearance, choose **Blue Goose Light**, **Blue Goose Dark** or a Prism theme. This fork also includes a macOS fix for missing list checkboxes.
 
-The goose toolbar button toggles the Prism library mascot. **Goose Pack** includes the goose and the MultiMC Background Cat. To add your own pack, use **Open Folder**, place a pack with a `goosepack.json` or Prism-compatible `catpack.json` manifest inside, then choose **Reload All**.
+The goose toolbar button toggles the Library mascot. **Goose Pack** includes the goose and the MultiMC Background Cat. To add your own pack, use **Open Folder**, place a pack with a `goosepack.json` or Prism-compatible `catpack.json` manifest inside, then choose **Reload All**.
 
 ## Collection format
 
@@ -151,7 +165,7 @@ Use UTF-8 JSON in a `.json` or `.bluegoose` file. Reserve the filename `live.jso
 | `description` | Optional plain text on the detail page, up to 600 characters. |
 | `background`, `logo` | Optional direct HTTPS image URLs, independent of each other. |
 | `server` | Optional hostname with an optional port from 1 to 65535. Omit protocols, paths and IPv6 literals. |
-| `provider`, `project` | Optional pair for artwork. Use `"provider": "modrinth"` with a project ID or slug, or `"provider": "curseforge"` with a numeric project ID **as a string**. The packwiz source still controls updates. |
+| `provider`, `project` | Optional pair for artwork. Use `"provider": "modrinth"` with a project ID or slug. For `"provider": "curseforge"` or `"provider": "ftb"`, supply the numeric project ID **as a string**. The packwiz source still controls updates. |
 
 Unknown collection or pack fields, malformed entries and duplicate ID/source pairs invalidate the file before saving. Keep passwords, tokens and private addresses out of collections. Anyone who receives the file can read all included links.
 
