@@ -6,8 +6,14 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <link>https://github.com/The-Blue-Goose/blue-goose-launcher/releases</link>
     <description>Blue Goose Launcher macOS previews</description>
     <sparkle:bundleIdentifier>io.github.TheBlueGoose.BlueGooseLauncher</sparkle:bundleIdentifier>
+    <item>
+      <title>Blue Goose Launcher 0.2.0 Preview</title>
+      <sparkle:version>0.2.0</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <enclosure url="https://github.com/The-Blue-Goose/blue-goose-launcher/releases/download/v0.2.0-preview/BlueGooseLauncher-macOS-universal.zip" length="49722535" type="application/octet-stream" sparkle:edSignature="JEhkwKTrjW4dCjmM7QAv+1jF8B7Yr2ExLpW1DmQQ9Y0dXI3Jwj6EhFrj8obr+etUjBtwJrAnjMum9bRZEfLkDA=="></enclosure>
+    </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: zkufCRtaZbHS395RLjcdj3HsVOwGODwizg9tdmSS0NCOdMtBbPWAO16YwGcWvXSpOG0Aixq5zFtGWuqKMzwtDg==
-length: 702
+edSignature: H0ut6xKAWvWd8k4lB72FD1l5IwIKZtNYiAIZ1JLS92P2fDrASFE/0jPPG9aKA+8R+Zo9KOcyiC9Uhe/NgOYZDg==
+length: 1218
 -->
