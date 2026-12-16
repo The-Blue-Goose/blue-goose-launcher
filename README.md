@@ -8,7 +8,7 @@ Blue Goose is a desktop launcher for **Minecraft Java Edition** on macOS, Window
 - **Friends and server owners** can share one small file or a [repo link](#follow-a-modpack-repo) that automatically lists new packs. Each entry points to its own update source, so a patch doesn’t require another copy of the launcher.
 - **Pack authors** can keep their existing packwiz project and host it on a web server they control. Blue Goose supplies the display name, artwork and links. Packwiz describes the game version, loader, mods and configuration.
 
-**0.2.0 is in development.** This guide covers the current source. Older [preview downloads](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) have a different library. See the [release checklist](docs/0.2.0.md) and [build guide](docs/building.md) for testing and packaging.
+**0.2.0 preview guide.** This guide covers the current source. Check [Releases](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) for published builds and changelogs. The 0.1.x entries retain their release notes and source archives. Their installers have been retired. See the [release checklist](docs/0.2.0.md) and [build guide](docs/building.md) for testing and packaging.
 
 ![A new Blue Goose library on macOS with Add packs and Follow repo](docs/images/welcome.webp)
 
@@ -30,9 +30,9 @@ To remove an uninstalled entry, right-click it and choose **Remove from library*
 2. Pick a project and a version, check the name and location, and click **OK**. Leave **Choose artwork after install** checked to open the picker when installation succeeds. Uncheck it to skip the picker. Either way, the installed instance appears on Home.
 3. Choose a background and optional logo, or cancel to keep the defaults. You can change both later under [Artwork](#artwork-and-appearance).
 
-CurseForge requires API access. If its shortcut is disabled, check **Settings → Services** and restart the launcher after configuring your key. Provider installs use the normal instance and update tools in **Library**. To share a collection that stays in sync with your server, use a packwiz source below.
+Public builds ship without a shared CurseForge API key. To enable CurseForge, enter your own key in **Settings → Services** and restart the launcher. Modrinth works independently. Provider installs use the normal instance and update tools in **Library**. To share a collection that stays in sync with your server, use a packwiz source below.
 
-The Library footer shows the installed Blue Goose version first and its Prism Launcher base second. **Update** appears only in builds with a configured Blue Goose updater. A new Prism release does not trigger a launcher update alert. The current macOS previews use [Sparkle](docs/building.md) for Blue Goose releases. Windows and Linux testers can check [Releases](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) manually.
+The Library footer shows the installed Blue Goose version first and its Prism Launcher base second. **Update** appears only in builds with a configured Blue Goose updater. A new Prism release does not trigger a launcher update alert. Public macOS previews use [Sparkle](docs/building.md) without a GitHub login. If you used a private 0.1.x preview, install the first public DMG manually. Windows and Linux testers can check [Releases](https://github.com/The-Blue-Goose/blue-goose-launcher/releases) manually.
 
 ## Share a real pack without writing JSON
 

@@ -2,7 +2,7 @@
 
 Clone with `git clone --recurse-submodules`. Build prerequisites and platform instructions are in [the Prism development wiki](https://prismlauncher.org/wiki/development/build-instructions/). This fork starts from upstream tag `12.0.0`, commit `9e44e925e7c8b16e2935de3e6878483afef8b032`, including its prerelease history. The 12.x maintenance branch is merged through [9119acc19](https://github.com/PrismLauncher/PrismLauncher/commit/9119acc1953716e4434e34e22bcb9f4a8d8d15e4). Additional upstream fixes cover package paths, backup filenames, duplicate resources and plain-text notes.
 
-The private repository's **Build** workflow builds and tests Linux x86-64, Windows x64 and universal macOS (Intel and Apple Silicon), then packages the results as workflow artifacts. Dispatch with build type Release. Temporary workflow artifacts expire after seven days. Attach the exact installers to a GitHub Release before expiry for long-term testing. macOS previews support private in-app launcher updates. Pack updates run independently.
+The **Build** workflow builds and tests Linux x86-64, Windows x64 and universal macOS (Intel and Apple Silicon). Use **Release** for distribution. Temporary workflow artifacts expire after seven days. macOS launcher updates use Sparkle. Pack updates run independently.
 
 For a quick check, select one platform and enable **skip-packaging** to run the normal build and tests without producing installers or uploading artifacts. Leave it unchecked for tester builds. Keep **macos-26** for the Apple Silicon host. Both Mac hosts build the same universal package.
 
@@ -10,21 +10,27 @@ The job summary shows how many vcpkg archives were reusable. New toolchains and 
 
 ## Preview releases
 
-Publish each tester build on the private GitHub Releases page as a tagged prerelease, even when a feature is pending or uses a placeholder. Include the changelog, attach the installers available for that version, and list any missing packages or placeholder features in the release notes.
+Publish tester builds as tagged GitHub prereleases. List missing functionality and placeholders in the changelog. Keep the repository visibility unchanged throughout the build and publication. The workflow verifies the Mac update mode against repository visibility and checks that the tested commit is still at the tip of main.
 
-Publish previews in version order and verify that the new entry appears above the previous one. Keep older releases, notes, and installers available so testers can compare builds and identify regressions.
+Keep the release notes and tags in version order for regression testing. The 0.1.x binary downloads were retired before the public preview. Check credentials before sharing any archived private build.
 
-For a private preview, add `.github/release-notes/<version>.md` on `main`. Run **Build** on that branch with **all**, **Release**, packaging enabled, a three-part **preview-version** and **publish-preview** checked. Only this opt-in run publishes a prerelease. It checks the four downloads after every platform passes, publishes them at the tested commit and signs and pushes the macOS feed. Leave publication unchecked for ordinary builds.
+For a preview, add `.github/release-notes/<version>.md` on `main`. Run **Build** on that branch with **all**, **Release**, packaging enabled, a three-part **preview-version** and **publish-preview** checked. Only this opt-in run publishes a prerelease. It checks the four downloads after every platform passes, publishes them at the tested commit and signs and pushes the macOS feed. Leave publication unchecked for ordinary builds.
 
 The workflow passes **preview-version** to all three platforms as `Launcher_PREVIEW_VERSION`. If omitted, CMake uses the Blue Goose source version. Keep `Launcher_PRISM_VERSION` in sync with the actual upstream base when merging Prism changes. Only the Blue Goose repository and its macOS appcast are eligible for launcher updates.
 
 For a manual macOS preview, set **preview-version** in the Build workflow to the release's three-part version, such as `0.2.0`. The workflow embeds the public key from `SPARKLE_ED25519_PUBLIC_KEY` and signs update archives with the Actions secret `SPARKLE_ED25519_KEY`. Attach the exact workflow ZIP as `BlueGooseLauncher-macOS-universal.zip` and the DMG for manual installs. After publishing the `v<version>-preview` release, run `.github/scripts/make-macos-appcast.py` with Python 3.11 or later, the release tag, the local ZIP path, `--repo The-Blue-Goose/blue-goose-launcher` and `--sign-tool /path/to/Sparkle/bin/sign_update`. The script uses the `blue-goose-launcher` signing key in your macOS Keychain. Commit and push the generated `updates/macos.xml` to `main`.
 
-Testers install their first updater-enabled macOS preview manually. Install GitHub CLI, sign in with `gh auth login --hostname github.com` using an account with access to the private repository, and reopen Blue Goose. The app can then check for and install signed updates. Unsigned-in testers can keep downloading from the release page with a signed-in browser. Apple Developer ID signing and notarization are separate from the Sparkle signatures.
+Install the first public macOS preview from its DMG. A public build reads the signed feed and downloads the public release ZIP without looking up GitHub credentials. To switch from a private 0.1.x build, install the new DMG manually. Apple Developer ID signing and notarization are separate from Sparkle signatures.
+
+For private previews the workflow sets `Launcher_MACOS_PRIVATE_UPDATES=ON`. To receive those updates, install GitHub CLI, sign in with `gh auth login --hostname github.com` using an account with access, and reopen Blue Goose. Local builds default to public update mode. Both modes need the configured Blue Goose feed URL and matching Sparkle public key to enable updates.
 
 ## Provider configuration
 
-Register the fork's Microsoft application for Minecraft sign-in and obtain its CurseForge API key. Set the Actions repository variable `LAUNCHER_MSA_CLIENT_ID` and secret `LAUNCHER_CURSEFORGE_API_KEY` before building for players. Pull request and merge queue builds omit the CurseForge credential. Local CMake builds accept the case-sensitive environment variables `Launcher_MSA_CLIENT_ID` and `Launcher_CURSEFORGE_API_KEY` on initial configuration, or explicit `-DLauncher_MSA_CLIENT_ID=...` and `-DLauncher_CURSEFORGE_API_KEY=...`. Upstream's client identifiers are excluded from these builds. Modrinth browsing is available independently.
+Register the fork's Microsoft application and set the Actions repository variable `LAUNCHER_MSA_CLIENT_ID`. Minecraft Services access still needs separate verification.
+
+Public builds omit the shared CurseForge key. Players can enter their own in **Settings → Services** and restart the launcher. Only manual builds on a private repository's `main` branch receive the optional Actions secret `LAUNCHER_CURSEFORGE_API_KEY`. A key compiled into the application can be recovered from a download. Never redistribute a private build containing one. Modrinth browsing is available independently.
+
+Local CMake builds accept the case-sensitive environment variables `Launcher_MSA_CLIENT_ID` and `Launcher_CURSEFORGE_API_KEY` on initial configuration. Use a clean build tree or explicitly clear `-DLauncher_CURSEFORGE_API_KEY:STRING=` when switching to a distributable build. Do not commit credentials or build caches.
 
 ## Working on the library
 

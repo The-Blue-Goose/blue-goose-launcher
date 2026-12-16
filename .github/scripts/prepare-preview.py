@@ -54,7 +54,9 @@ def main():
     subprocess.run(["ditto", "-xk", out / "BlueGooseLauncher-macOS-universal.zip", temp], check=True)
     with (app / "Contents/Info.plist").open("rb") as stream:
         info = plistlib.load(stream)
-    if (info["CFBundleVersion"] != os.environ["VERSION"]
+    private = {"true": True, "false": False}[os.environ["REPOSITORY_PRIVATE"]]
+    if (info.get("BlueGoosePrivateUpdates") is not private
+            or info["CFBundleVersion"] != os.environ["VERSION"]
             or info["SUPublicEDKey"] != os.environ["SPARKLE_PUBLIC_KEY"]
             or info["SUFeedURL"] != f"https://raw.githubusercontent.com/{repo}/refs/heads/main/updates/macos.xml"):
         raise SystemExit("Unexpected Mac version or updater configuration")

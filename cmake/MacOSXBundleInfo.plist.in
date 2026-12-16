@@ -52,6 +52,8 @@
     <string>${MACOSX_SPARKLE_UPDATE_PUBLIC_KEY}</string>
     <key>SUFeedURL</key>
     <string>${MACOSX_SPARKLE_UPDATE_FEED_URL}</string>
+    <key>BlueGoosePrivateUpdates</key>
+    <${Launcher_PRIVATE_FEED_PLIST}/>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUShowReleaseNotes</key>

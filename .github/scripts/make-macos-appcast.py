@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a signed Sparkle feed for a published private GitHub release."""
+"""Generate a signed Sparkle feed for a published GitHub release."""
 
 import argparse
 import hashlib
@@ -35,6 +35,11 @@ def main():
     args = parser.parse_args()
 
     key = os.environ.pop("SPARKLE_PRIVATE_KEY", "") or None
+    private = json.loads(subprocess.check_output([
+        "gh", "api", f"repos/{args.repo}", "--jq", ".private",
+    ]))
+    if not isinstance(private, bool):
+        raise SystemExit("Cannot determine repository visibility")
     release = json.loads(subprocess.check_output([
         "gh", "api", f"repos/{args.repo}/releases/tags/{args.tag}",
     ]))
@@ -50,6 +55,8 @@ def main():
 
     with ZipFile(args.archive) as archive:
         metadata = plistlib.loads(archive.read("Blue Goose Launcher.app/Contents/Info.plist"))
+    if metadata.get("BlueGoosePrivateUpdates") is not private:
+        raise SystemExit("Mac updater configuration does not match repository visibility")
     version = metadata["CFBundleVersion"]
     expected_feed = f"https://raw.githubusercontent.com/{args.repo}/refs/heads/main/updates/macos.xml"
     if args.tag != f"v{version}-preview" or metadata.get("SUFeedURL") != expected_feed:
@@ -84,7 +91,7 @@ def main():
     channel = ET.SubElement(root, "channel")
     ET.SubElement(channel, "title").text = "Blue Goose Launcher previews"
     ET.SubElement(channel, "link").text = f"https://github.com/{args.repo}/releases"
-    ET.SubElement(channel, "description").text = "Private macOS development previews"
+    ET.SubElement(channel, "description").text = "Blue Goose Launcher macOS previews"
     ET.SubElement(channel, f"{{{SPARKLE}}}bundleIdentifier").text = metadata["CFBundleIdentifier"]
     item = ET.SubElement(channel, "item")
     ET.SubElement(item, "title").text = release["name"]
@@ -92,8 +99,12 @@ def main():
     ET.SubElement(item, f"{{{SPARKLE}}}shortVersionString").text = metadata["CFBundleShortVersionString"]
     if minimum_os := metadata.get("LSMinimumSystemVersion"):
         ET.SubElement(item, f"{{{SPARKLE}}}minimumSystemVersion").text = minimum_os
+    if private:
+        download_url = f"https://api.github.com/repos/{args.repo}/releases/assets/{asset['id']}"
+    else:
+        download_url = f"https://github.com/{args.repo}/releases/download/{args.tag}/{ASSET_NAME}"
     ET.SubElement(item, "enclosure", {
-        "url": f"https://api.github.com/repos/{args.repo}/releases/assets/{asset['id']}",
+        "url": download_url,
         "length": str(asset["size"]),
         "type": "application/octet-stream",
         f"{{{SPARKLE}}}edSignature": signature,

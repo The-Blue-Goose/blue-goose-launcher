@@ -45,7 +45,7 @@ on:
         description: Blue Goose version for all preview packages (for example, 0.2.0)
         type: string
       publish-preview:
-        description: Publish a private preview from main after all Release packages pass
+        description: Publish a preview from main after all Release packages pass
         type: boolean
         default: false
 
@@ -158,17 +158,20 @@ jobs:
 
       - name: Configure project
         env:
-          Launcher_CURSEFORGE_API_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.LAUNCHER_CURSEFORGE_API_KEY || '' }}
+          Launcher_CURSEFORGE_API_KEY: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private && secrets.LAUNCHER_CURSEFORGE_API_KEY || '' }}
           SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED25519_PUBLIC_KEY }}
           PREVIEW_VERSION: ${{ inputs.preview-version }}
           RELEASE_REPOSITORY: ${{ github.repository }}
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
         run: |
-          if [[ -z "$Launcher_CURSEFORGE_API_KEY" ]]; then
-            echo "CurseForge API access is disabled for this build. Trusted builds read LAUNCHER_CURSEFORGE_API_KEY from Actions secrets." >> "$GITHUB_STEP_SUMMARY"
-          fi
           updater_options=("-DLauncher_PREVIEW_VERSION=$PREVIEW_VERSION")
+          if [[ -z "$Launcher_CURSEFORGE_API_KEY" ]]; then
+            updater_options+=("-DLauncher_CURSEFORGE_API_KEY:STRING=")
+            echo "No bundled CurseForge key. Configure your own key under Settings → Services." >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [[ "$RUNNER_OS" == macOS && -n "$PREVIEW_VERSION" ]]; then
             updater_options+=(
+              "-DLauncher_MACOS_PRIVATE_UPDATES=$REPOSITORY_PRIVATE"
               "-DMACOSX_SPARKLE_UPDATE_PUBLIC_KEY=$SPARKLE_PUBLIC_KEY"
               "-DMACOSX_SPARKLE_UPDATE_FEED_URL=https://raw.githubusercontent.com/$RELEASE_REPOSITORY/refs/heads/main/updates/macos.xml"
             )
@@ -242,7 +245,7 @@ jobs:
           apple-notarize-apple-id: ${{ secrets.APPLE_NOTARIZE_APPLE_ID }}
           apple-notarize-team-id: ${{ secrets.APPLE_NOTARIZE_TEAM_ID }}
           apple-notarize-password: ${{ secrets.APPLE_NOTARIZE_PASSWORD }}
-          sparkle-ed25519-key: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SPARKLE_ED25519_KEY || '' }}
+          sparkle-ed25519-key: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.SPARKLE_ED25519_KEY || '' }}
 
       - name: Package (Windows)
         if: ${{ runner.os == 'Windows' && !inputs.skip-packaging }}
@@ -259,11 +262,11 @@ jobs:
           azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
   publish:
-    name: Publish private preview
+    name: Publish preview
     needs: build
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.publish-preview &&
-      github.repository == 'The-Blue-Goose/blue-goose-launcher' && github.event.repository.private &&
+      github.repository == 'The-Blue-Goose/blue-goose-launcher' &&
       github.ref == 'refs/heads/main' && inputs.platform == 'all' &&
       inputs.build-type == 'Release' && !inputs.skip-packaging && inputs.preview-version != ''
     runs-on: macos-26
@@ -275,6 +278,7 @@ jobs:
       group: blue-goose-preview-publish
       cancel-in-progress: false
     env:
+      REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
       VERSION: ${{ inputs.preview-version }}
       SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED25519_PUBLIC_KEY }}
     steps:
@@ -306,6 +310,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = "$REPOSITORY_PRIVATE"
           cp ".github/release-notes/$VERSION.md" "$RUNNER_TEMP/notes.md"
           printf '\n[Build and test results](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION-preview" "$RUNNER_TEMP"/preview-assets/* \

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Private release tag to verify
+        description: Release tag to verify
         required: true
         type: string
       build_run:

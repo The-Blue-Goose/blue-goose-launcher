@@ -83,7 +83,7 @@
 }
 
 - (NSString*)feedURLStringForUpdater:(SPUUpdater*)updater {
-    return self.privateFeedURL.absoluteString;
+    return self.privateFeedURL.absoluteString ?: [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURL"];
 }
 
 - (BOOL)updater:(SPUUpdater*)updater mayPerformUpdateCheck:(SPUUpdateCheck)updateCheck error:(NSError**)error {
@@ -136,7 +136,8 @@ MacSparkleUpdater::MacSparkleUpdater() {
     NSString* feedPath = feedURL.path;
     // Sparkle sets its appcast Accept header, so use GitHub's raw endpoint instead of content negotiation.
     NSString* feedSuffix = @"/refs/heads/main/updates/macos.xml";
-    const bool privateFeed = [feedURL.scheme isEqualToString:@"https"] && [feedURL.host isEqualToString:@"raw.githubusercontent.com"] &&
+    const bool privateFeed = [[[NSBundle mainBundle] objectForInfoDictionaryKey:@"BlueGoosePrivateUpdates"] boolValue] &&
+                             [feedURL.scheme isEqualToString:@"https"] && [feedURL.host isEqualToString:@"raw.githubusercontent.com"] &&
                              feedURL.port == nil && [feedPath hasSuffix:feedSuffix];
     if (privateFeed) {
         priv->updaterDelegate.privateFeedURL = feedURL;
