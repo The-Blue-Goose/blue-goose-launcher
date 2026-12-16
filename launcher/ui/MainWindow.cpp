@@ -43,7 +43,11 @@
 #include "FileSystem.h"
 
 #include "MainWindow.h"
+#include <algorithm>
+#include <QSet>
 #include "bluegoose/PackHome.h"
+#include "bluegoose/Artwork.h"
+#include "bluegoose/OfficialPack.h"
 #include <QStackedWidget>
 #include "ui_MainWindow.h"
 
@@ -444,6 +448,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         setStatusBarVisibility(APPLICATION->settings()->get("StatusBarVisible").toBool());
         view->setFocus();
     });
+    connect(m_home, &PackHome::archivesDropped, this, &MainWindow::processURLs, Qt::QueuedConnection);
     connect(m_home, &PackHome::accountsRequested, this, &MainWindow::on_actionManageAccounts_triggered);
     connect(m_home, &PackHome::settingsRequested, this, &MainWindow::on_actionSettings_triggered);
 
@@ -907,8 +912,20 @@ void MainWindow::runModalTask(Task* task)
 
 void MainWindow::instanceFromInstanceTask(InstanceTask* rawTask)
 {
-    unique_qobject_ptr<Task> task(APPLICATION->instances()->wrapInstanceTask(rawTask));
+    auto* instances = APPLICATION->instances();
+    QSet<QString> existing;
+    for (int i = 0; i < instances->count(); ++i)
+        existing.insert(instances->at(i)->id());
+    unique_qobject_ptr<Task> task(instances->wrapInstanceTask(rawTask));
     runModalTask(task.get());
+    if (task->wasSuccessful()) {
+        for (int i = 0; i < instances->count(); ++i) {
+            auto* instance = instances->at(i);
+            if (existing.contains(instance->id())) continue;
+            const auto pack = BlueGoose::forInstance(instance);
+            if (!pack.provider.isEmpty()) BlueGoose::editArtwork(pack, this);
+        }
+    }
 }
 
 void MainWindow::on_actionCopyInstance_triggered()
@@ -968,6 +985,12 @@ void MainWindow::on_actionAddInstance_triggered()
 
 void MainWindow::processURLs(QList<QUrl> urls)
 {
+    if (m_home && std::any_of(urls.begin(), urls.end(), PackHome::accepts)) {
+        showPackHome();
+        for (const auto& url : std::as_const(urls))
+            if (PackHome::accepts(url)) m_home->importUrl(url);
+        urls.removeIf(PackHome::accepts);
+    }
     // NOTE: This loop only processes one dropped file!
     for (auto& url : urls) {
         if (url.isEmpty() || url.toString().trimmed().isEmpty())

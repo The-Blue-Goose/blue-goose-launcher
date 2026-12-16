@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "weekend-club",
+  "name": "Weekend Club",
+  "packs": [
+    {
+      "id": "orchard",
+      "name": "Orchard",
+      "source": { "manifest": "https://packs.example.org/orchard/pack.toml#pack=orchard" }
+    },
+    {
+      "id": "railway-survival",
+      "name": "Railway Survival",
+      "source": { "channel": "https://packs.example.org/railway-survival/live.json#pack=railway-survival" },
+      "background": "https://packs.example.org/railway-survival/art/station.webp",
+      "logo": "https://packs.example.org/railway-survival/art/title.png",
+      "server": "play.example.org:25565"
+    }
+  ]
+}

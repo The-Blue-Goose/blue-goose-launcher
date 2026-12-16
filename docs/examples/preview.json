@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "try-the-library",
+  "name": "Try the library",
+  "packs": [
+    {
+      "id": "orchard",
+      "name": "Orchard",
+      "description": "Try starring this pack or choosing a local background. This preview has no downloads.",
+      "source": null
+    },
+    {
+      "id": "railway-survival",
+      "name": "Railway Survival",
+      "description": "Switch the star to this pack, then export both entries and import the list again.",
+      "source": null
+    }
+  ]
+}

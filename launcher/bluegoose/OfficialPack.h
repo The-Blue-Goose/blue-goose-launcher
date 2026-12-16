@@ -5,22 +5,21 @@
 #include <QUrl>
 #include <functional>
 #include <memory>
-#include <vector>
+#include "Collection.h"
 
 class QObject;
 class LaunchTask;
 class MinecraftInstance;
 
 namespace BlueGoose {
-struct Pack {
-    QString id, title, genre, description;
-    QString image() const { return ":/bluegoose/art/" + id + ".jpg"; }
-};
-const std::vector<Pack>& packs();
+QString libraryPath();
+Pack forInstance(MinecraftInstance* instance);
+QList<Pack> homePacks(const Collection& collection);
 
 struct Release {
     QUrl manifest;
-    QString version;
+    QString version, revision;
+    QByteArray digest;
     QJsonObject components;
     QString readManifest(const QByteArray& bytes);
     QString syncComponents(const QString& path) const;
@@ -33,4 +32,4 @@ MinecraftInstance* installed(const Pack& pack);
 MinecraftInstance* ensureInstance(const Pack& pack, const Release& release, QString& error);
 void appendReleaseCheck(LaunchTask* task, std::shared_ptr<Release> release);
 void appendPackSync(LaunchTask* task, std::shared_ptr<Release> release);
-}
+}  // namespace BlueGoose
